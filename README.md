@@ -16,7 +16,7 @@ NeroCode is an independent project with no official affiliation to OpenAI or Cra
 
 ## Quick start
 
-1. Download **NeroCode-0.3.4-windows-x64.zip** from [Releases](https://github.com/desc13337-ai/NeroCode/releases/latest). The Windows build is unsigned.
+1. Download **NeroCode-0.3.5-windows-x64.zip** from [Releases](https://github.com/desc13337-ai/NeroCode/releases/latest). The Windows build is unsigned.
 2. Extract the entire archive and run **NeroCode.exe**. Keep the adjacent DLLs and resources together.
 3. Choose a character and optionally enter your name. Open **Settings → Providers** to configure your model.
 4. Choose **Projects → New project** and open a folder. The top-right panel icon opens Files, Browser or Terminal.
@@ -30,6 +30,19 @@ NeroCode adds a redesigned dark workspace, project-grouped chat history, a proje
 | Agent settings | Cowork | Plugins and Files |
 | --- | --- | --- |
 | ![Agents](docs/screenshots/agents.png) | ![Cowork](docs/screenshots/cowork.png) | ![Plugins](docs/screenshots/plugins.png) |
+
+## Workspace controls
+
+- Open the paperclip menu to configure Web, Skills, Plugins and MCP for the current conversation. Changes apply to the next request and persist with that conversation. A globally disabled plugin or server must first be enabled in Settings or Plugins.
+- These choices filter registered tools and commands. They do not revoke filesystem or terminal access, erase earlier messages or interrupt a request already running.
+- The provider dialog floats over the workspace. Its form scrolls independently on smaller displays. Press Escape to return to Settings.
+
+- Drag projects or chats to reorder them. Pinned chats stay above unpinned chats. Click the active folder to collapse it. Hidden projects can be opened again from Projects.
+- Use the context menu or Ctrl+M to rename a project, chat or focused editor tab. An editor tab alias leaves the file on disk unchanged.
+- Click the × beside a chat to close it. Reopen it from the closed list under its project. Delete is a separate action.
+- In Settings → Providers, drag connected providers by the grip. Edit a connection to add or reorder models and promote a model to the default.
+- In Settings → Skills, add a global Markdown skill. Skills sync to local projects. Settings → MCP accepts stdio, HTTP and SSE servers. New servers are disabled until you enable them.
+- Plugins → Market → NeroCode includes five bundled command plugins for testing, release notes, documentation, code review and project mapping. Installation works offline. Running a command uses the selected model. Community opens the remote catalog and links to GitHub for discovery.
 
 ## Core capabilities
 

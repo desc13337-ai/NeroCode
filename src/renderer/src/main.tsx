@@ -221,3 +221,4 @@ if (isEditorWindow) {
     </React.StrictMode>,
   );
 }
+import "./WorkspaceTheme.css"

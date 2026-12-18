@@ -477,6 +477,7 @@ const api = {
         access?: "normal" | "high";
         editMode?: "auto" | "ask" | "readonly";
         webEnabled?: boolean;
+        chatTools?: import("../shared/chatTools").ChatTools;
         reasoningEffort?: "low" | "medium" | "high" | "xhigh" | "max";
       },
     ) =>
@@ -605,6 +606,7 @@ const api = {
     },
   },
   providers: {
+    reorder:(ids:string[])=>ipcRenderer.invoke("providers:reorder",ids) as Promise<unknown>,
     get: () =>
       ipcRenderer.invoke("providers:get") as Promise<{
         providers: Array<{
@@ -1041,10 +1043,11 @@ const api = {
     prepareInstruction: (
       invocation: string,
       kind: "auto" | "command" | "skill" = "auto",
+      excluded?:string[],
     ) =>
       ipcRenderer.invoke("crabplugins:prepare-instruction", {
         invocation,
-        kind,
+        kind,excluded,
       }) as Promise<
         | {
             ok: true;

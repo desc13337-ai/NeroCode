@@ -1,3 +1,4 @@
+import {ChatToolsMenu} from "./ChatToolsMenu"
 import {
   memo,
   useEffect,
@@ -350,7 +351,7 @@ function expandBuiltinCommand(cmd: string, rest: string): string | null {
       );
     case "skill-creator":
       return (
-        "Act as SKILL CREATOR for CrabCode.\n" +
+        "Act as SKILL CREATOR for NeroCode.\n" +
         (rest
           ? `The user wants: ${rest}\n\n`
           : "The user has not described the skill yet — ask what skill to build, or offer to install " +
@@ -372,13 +373,13 @@ function expandBuiltinCommand(cmd: string, rest: string): string | null {
     case "plugin-creator":
     case "plugin-create":
       return (
-        "Act as PLUGIN CREATOR for CrabCode.\n" +
+        "Act as PLUGIN CREATOR for NeroCode.\n" +
         (rest
           ? `The user wants a private plugin for: ${rest}\n\n`
           : "The user wants a new private plugin. Ask what it should do if it is not clear, then build it.\n\n") +
         "This plugin is PRIVATE: it lives in ~/.crab/plugins/local/<name>, is enabled immediately, appears " +
         "in the Plugins window, and is never uploaded to the Store.\n" +
-        "Use the current CrabCode plugin format and dedicated tools; do not merely paste files into chat:\n" +
+        "Use the current NeroCode plugin format and dedicated tools; do not merely paste files into chat:\n" +
         "1) Convert the request into a focused kebab-case plugin name and component plan. Ask one short " +
         "question only when the requested behaviour is genuinely ambiguous.\n" +
         "2) Call plugin_create { name, description, include }. include may scaffold commands, skills, agents " +
@@ -402,14 +403,14 @@ function expandBuiltinCommand(cmd: string, rest: string): string | null {
 }
 
 const EFFORT_META = {
-  low: { label: "Low", description: "Быстрый ответ", bars: 1 },
-  medium: { label: "Medium", description: "Сбалансировано", bars: 2 },
-  high: { label: "High", description: "Глубокий анализ", bars: 3 },
-  xhigh: { label: "xHigh", description: "Очень глубокий", bars: 4 },
-  max: { label: "Max", description: "Максимум рассуждений", bars: 5 },
+  low: { label: "Low", description: "Быстрый ответ" },
+  medium: { label: "Medium", description: "Сбалансировано" },
+  high: { label: "High", description: "Глубокий анализ" },
+  xhigh: { label: "xHigh", description: "Очень глубокий" },
+  max: { label: "Max", description: "Максимум рассуждений" },
 } satisfies Record<
   ReasoningEffort,
-  { label: string; description: string; bars: number }
+  { label: string; description: string }
 >;
 
 function NewSessionBase({
@@ -441,7 +442,12 @@ function NewSessionBase({
     deleteConversation,
     clearConversation,
   } = useApp();
-  const { activeCommands } = usePlugins();
+  const { activeCommands:allCommands } = usePlugins();
+  const chatTools=state.activeConversationId?state.conversations[state.activeConversationId]?.chatTools??{}:{}
+  const activeCommands=allCommands.filter(c=>!chatTools.plugins?.includes(c.pluginId))
+  const webEnabled=chatTools.web??(window.localStorage.getItem("crabcode.composer.web")!=="0")
+  const skillsMenuOpen=()=>document.querySelector(".chatToolsMenu")
+
   const t = useT();
   const { lang } = useI18n();
   const pluginMetadata = useMemo(() => pluginMetadataCopy(lang), [lang]);
@@ -483,14 +489,12 @@ function NewSessionBase({
   const [editOpen, setEditOpen] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
-  const [webEnabled, setWebEnabled] = useState(
-    () => window.localStorage.getItem("crabcode.composer.web") !== "0",
-  );
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
-  const [skills, setSkills] = useState<
+  const [allSkills, setSkills] = useState<
     { name: string; description: string; path: string }[]
   >([]);
+  const skills=allSkills.filter(s=>!chatTools.skills?.includes(s.name))
   const [marketPlugins, setMarketPlugins] = useState<StorePlugin[]>([]);
   const [marketLoadState, setMarketLoadState] = useState<
     "idle" | "loading" | "loaded"
@@ -648,16 +652,9 @@ function NewSessionBase({
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem(
-      "crabcode.composer.web",
-      webEnabled ? "1" : "0",
-    );
-  }, [webEnabled]);
-
-  useEffect(() => {
     if (!plusOpen) return;
     function onPointerDown(event: PointerEvent): void {
-      if (plusRef.current && !plusRef.current.contains(event.target as Node))
+      if (plusRef.current && !plusRef.current.contains(event.target as Node)&&!skillsMenuOpen()?.contains(event.target as Node))
         setPlusOpen(false);
     }
     function onKeyDown(event: globalThis.KeyboardEvent): void {
@@ -1039,7 +1036,7 @@ function NewSessionBase({
           })
           .map((plugin) => ({
             name: plugin.name,
-            title: `${plugin.author} · ${plugin.source === "crabcode" ? "CrabCode" : "Community"}`,
+            title: `${plugin.author} · ${plugin.source === "crabcode" ? "NeroCode" : "Community"}`,
             description: plugin.description,
             icon: Boxes,
             skill: false,
@@ -1084,7 +1081,7 @@ function NewSessionBase({
             providerName:
               provider.catalogId === "opencode" ||
               provider.id === "opencode-free-default"
-                ? "CrabCode"
+                ? "NeroCode"
                 : provider.name,
             modelId: model.id,
             label: model.label || model.id,
@@ -1131,7 +1128,7 @@ function NewSessionBase({
       cancelled = true;
       off();
     };
-  }, [activeRepo?.path]);
+  }, [activeRepo?.path,plusOpen]);
 
   async function pickModel(opt: ModelOption): Promise<void> {
     setActiveModel(opt);
@@ -1411,6 +1408,7 @@ function NewSessionBase({
       const prefix = text.slice(0, skillMatch.index).trim();
       const commandArgs = skillMatch[2].trim();
       const rest = [commandArgs, prefix].filter(Boolean).join("\n");
+      if(chatTools.skills?.includes(cmd)){toastError("Навык отключён в этом чате");return}
       const skill = skills.find((s) => s.name === cmd);
       if (skill) {
         agent =
@@ -1425,7 +1423,7 @@ function NewSessionBase({
           try {
             const prepared = await window.api.crabplugins.prepareInstruction(
               invocation,
-              "auto",
+              "auto",chatTools.plugins,
             );
             if (prepared.matched && !prepared.ok) {
               const choices = prepared.candidates?.length
@@ -2354,18 +2352,6 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
               aria-expanded={effortOpen}
               onClick={() => setEffortOpen((open) => !open)}
             >
-              <span className="ns__effort-meter" aria-hidden="true">
-                {Array.from({ length: 5 }, (_, index) => (
-                  <i
-                    key={index}
-                    className={
-                      index < EFFORT_META[reasoningEffort].bars
-                        ? "is-active"
-                        : ""
-                    }
-                  />
-                ))}
-              </span>
               <span className="ns__effort-label">
                 {EFFORT_META[reasoningEffort].label}
               </span>
@@ -2389,19 +2375,6 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
                       setEffortOpen(false);
                     }}
                   >
-                    <span
-                      className="ns__effort-option-meter"
-                      aria-hidden="true"
-                    >
-                      {Array.from({ length: 5 }, (_, index) => (
-                        <i
-                          key={index}
-                          className={
-                            index < EFFORT_META[level].bars ? "is-active" : ""
-                          }
-                        />
-                      ))}
-                    </span>
                     <span className="ns__effort-item-label">
                       {EFFORT_META[level].label}
                     </span>
@@ -2440,40 +2413,7 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
             >
               <Paperclip size={15} />
             </button>
-            {plusOpen && (
-              <div
-                className={`ns__menu${menusDown ? "" : " ns__menu--up"} ns__menu--right ns__plus-menu`}
-                role="menu"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ns__menu-item ns__plus-menu-item"
-                  onClick={() => setWebEnabled((enabled) => !enabled)}
-                >
-                  <Globe size={14} />
-                  <span>Web</span>
-                  <span
-                    className={`ns__web-switch${webEnabled ? " ns__web-switch--on" : ""}`}
-                    aria-hidden="true"
-                  >
-                    <span />
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ns__menu-item ns__plus-menu-item"
-                  onClick={() => {
-                    setPlusOpen(false);
-                    fileInputRef.current?.click();
-                  }}
-                >
-                  <Paperclip size={14} />
-                  <span>Upload Files</span>
-                </button>
-              </div>
-            )}
+            {plusOpen&&<ChatToolsMenu anchor={plusRef.current} tools={chatTools} web={webEnabled} skills={allSkills} close={()=>setPlusOpen(false)} upload={()=>fileInputRef.current?.click()}/>}
           </div>
 
           {streaming &&

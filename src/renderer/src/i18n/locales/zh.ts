@@ -33,7 +33,7 @@ export const zh: Partial<Record<TKey, string>> = {
   'menu.zoomIn': '放大',
   'menu.zoomOut': '缩小',
   'menu.zoomReset': '重置缩放',
-  'menu.about': '关于 CrabCode',
+  'menu.about': '关于 NeroCode',
   'menu.github': 'GitHub',
   'menu.website': '网站',
 

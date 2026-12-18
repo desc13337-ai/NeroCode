@@ -110,7 +110,7 @@ export function GithubPanel({ onOpened }: { onOpened: () => void }): JSX.Element
         />
         <a
           className="ns__gh-link"
-          href="https://github.com/settings/tokens/new?scopes=repo&description=CrabCode"
+          href="https://github.com/settings/tokens/new?scopes=repo&description=NeroCode"
           target="_blank"
           rel="noreferrer"
         >

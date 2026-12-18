@@ -186,7 +186,7 @@ interface RawPlugin {
     skills?: RawSkill[];
     agents?: { name?: string; description?: string }[];
     hooks?: unknown[];
-    mcpServers?: { name?: string }[];
+    mcpServers?: { name?: string; qualifiedName?:string }[];
     lspServers?: { name?: string }[];
   };
 }
@@ -303,7 +303,7 @@ function mapPlugin(raw: RawPlugin, lang: Lang): InstalledPlugin {
     })),
     hooks: raw.components?.hooks?.length ?? 0,
     mcpServers: (raw.components?.mcpServers ?? []).map(
-      (server) => server.name ?? "",
+      (server) => server.qualifiedName ?? server.name ?? "",
     ),
     lspServers: (raw.components?.lspServers ?? []).map(
       (server) => server.name ?? "",

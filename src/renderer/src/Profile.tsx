@@ -1,3 +1,4 @@
+import {WorkspaceList} from "./components/sessions/WorkspaceList"
 import { createPortal } from "react-dom";
 import { useEffect } from "react";
 import {
@@ -142,22 +143,7 @@ export function Projects({ close }: { close: () => void }) {
         </button>
         <button onClick={close}>✕</button>
       </header>
-      <div>
-        {state.repositories.map((r) => (
-          <button
-            key={r.id}
-            onClick={() => {
-              selectProject(r.id);
-              close();
-            }}
-          >
-            <i />
-            <strong>{r.name}</strong>
-            <small title={r.path ?? undefined}>{r.path}</small>
-            <small>Chats · {r.conversationIds.length}</small>
-          </button>
-        ))}
-      </div>
+      <WorkspaceList close={close}/>
       {!state.repositories.length && (
         <p>Open a folder to start your first project.</p>
       )}
@@ -318,10 +304,9 @@ export function Cowork({ close }: { close: () => void }) {
 export function ProfileName() {
   const { name, agent } = useProfile();
   return (
-    <label className="profile">
-      Your name{" "}
+    <label className="profileName">
       <input
-        maxLength={40}
+        aria-label="Your name" maxLength={40}
         value={name}
         onChange={(e) => saveProfile(agent, e.target.value)}
       />

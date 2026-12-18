@@ -1,4 +1,7 @@
-import {Profile,ProfileName} from "../../Profile"
+import { move } from "../../lib/move";
+import type { StoredModel } from "../../services/providersService";
+import { Manual } from "./Manual";
+import { Profile, ProfileName } from "../../Profile";
 import {
   createContext,
   memo,
@@ -57,7 +60,8 @@ import {
 import { PERSONALIZE_PROMPT_MAX_LENGTH } from "../../../../shared/personalize";
 import "./SettingsView.css";
 
-type Section = "agents" | "general" | "appearance" | "skills" | "mcp" | "providers";
+type Section =
+  "agents" | "general" | "appearance" | "skills" | "mcp" | "providers";
 type SettingsHost = "ide" | "agent";
 
 const SettingsHostContext = createContext<SettingsHost>("ide");
@@ -79,7 +83,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "general", labelKey: "settings.nav.general", icon: Gear },
       { id: "appearance", labelKey: "settings.nav.appearance", icon: Palette },
-      { id:"agents",label:"Agents",icon:Bot },
+      { id: "agents", label: "Agents", icon: Bot },
     ],
   },
   {
@@ -181,7 +185,7 @@ function SettingsViewBase({
 
           <main className="settings__main">
             <div key={section} className="settings__main-content">
-              {section==="agents" && <Profile/>}
+              {section === "agents" && <Profile />}
               {section === "general" && <GeneralSection />}
               {section === "providers" && <ProvidersSection />}
               {section === "skills" && (
@@ -300,7 +304,15 @@ function GeneralSection(): JSX.Element {
         <h1 className="settings__page-title">{t("settings.general.title")}</h1>
       </header>
 
-      <ProfileName/><SectionLabel>{t("settings.general.interface")}</SectionLabel>
+      <Card>
+        <Row
+          title={
+            document.documentElement.lang === "ru" ? "Ваше имя" : "Your name"
+          }
+          trailing={<ProfileName />}
+        />
+      </Card>
+      <SectionLabel>{t("settings.general.interface")}</SectionLabel>
       <div className="settings__group">
         <Card>
           <Row
@@ -435,6 +447,7 @@ function GeneralSection(): JSX.Element {
 }
 
 interface ConnectInitial {
+  models?: StoredModel[];
   editId?: string;
   catalogId: string;
   name: string;
@@ -443,6 +456,14 @@ interface ConnectInitial {
   defaultModel?: string;
   modelLabel?: string;
   hasKey?: boolean;
+}
+
+interface ProviderDrag {
+  id: string;
+  from: number;
+  to: number;
+  dy: number;
+  height: number;
 }
 
 function ProvidersSection(): JSX.Element {
@@ -462,6 +483,103 @@ function ProvidersSection(): JSX.Element {
     const next = await providersService.remove(id);
     setState(next);
   }
+
+  const [drag, setDrag] = useState<ProviderDrag | null>(null);
+  const dragMetaRef = useRef<{
+    startY: number;
+    tops: number[];
+    heights: number[];
+  } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  async function commitReorder(from: number, to: number): Promise<void> {
+    if (!state) return;
+    const visible = state.providers.filter(
+      (p) => p.catalogId !== "opencode" && p.id !== "opencode-free-default",
+    );
+    if (
+      from < 0 ||
+      to < 0 ||
+      from === to ||
+      from >= visible.length ||
+      to >= visible.length
+    )
+      return;
+    const next = [...visible];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    try {
+      const updated = await providersService.reorder(next.map((p) => p.id));
+      setState(updated);
+    } catch {
+      setCatalogError("Не удалось сохранить порядок");
+    }
+  }
+
+  const startProviderDrag = useCallback(
+    (event: React.PointerEvent<HTMLButtonElement>, index: number): void => {
+      if (event.button !== 0) return;
+      const list = listRef.current;
+      if (!list) return;
+      const rows = Array.from(
+        list.querySelectorAll<HTMLElement>("[data-provider-row]"),
+      );
+      if (rows.length < 2 || index >= rows.length) return;
+      const listTop = list.getBoundingClientRect().top;
+      const meta = {
+        startY: event.clientY,
+        tops: rows.map((r) => r.getBoundingClientRect().top - listTop),
+        heights: rows.map((r) => r.getBoundingClientRect().height),
+      };
+      dragMetaRef.current = meta;
+      event.preventDefault();
+      setDrag({
+        id: rows[index].dataset.providerRow ?? "",
+        from: index,
+        to: index,
+        dy: 0,
+        height: meta.heights[index],
+      });
+
+      let target = index;
+      const onMove = (moveEvent: PointerEvent): void => {
+        const info = dragMetaRef.current;
+        if (!info) return;
+        const dy = moveEvent.clientY - info.startY;
+        const center = info.tops[index] + info.heights[index] / 2 + dy;
+        let next = index;
+        for (let i = 0; i < info.tops.length; i++) {
+          if (center >= info.tops[i]) next = i;
+        }
+        target = Math.max(0, Math.min(info.tops.length - 1, next));
+        setDrag((current) =>
+          current
+            ? current.dy === dy && current.to === target
+              ? current
+              : { ...current, dy, to: target }
+            : current,
+        );
+      };
+      const stop = (commit: boolean): void => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        window.removeEventListener("keydown", onKey);
+        dragMetaRef.current = null;
+        setDrag(null);
+        if (commit && target !== index) void commitReorder(index, target);
+      };
+      const onUp = (): void => stop(true);
+      const onCancel = (): void => stop(false);
+      const onKey = (keyEvent: KeyboardEvent): void => {
+        if (keyEvent.key === "Escape") stop(false);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+      window.addEventListener("keydown", onKey);
+    },
+    [commitReorder],
+  );
 
   async function startConnectFromCatalog(p: ProviderDef): Promise<void> {
     if (p.id !== "google-antigravity") {
@@ -532,6 +650,7 @@ function ProvidersSection(): JSX.Element {
     const model = p.models[0];
     setConnect({
       editId: p.id,
+      models: p.models,
       catalogId: p.catalogId,
       name: p.name,
       api: p.api,
@@ -622,39 +741,78 @@ function ProvidersSection(): JSX.Element {
           {connectedProviders.length === 0 ? (
             <Row title={t("settings.providers.none")} />
           ) : (
-            connectedProviders.map((p, i) => (
-              <div key={p.id}>
-                {i > 0 && <Divider />}
-                <Row
-                  title={p.name}
-                  subtitle={t("settings.providers.summary", {
-                    api: p.api.toUpperCase(),
-                    count: p.models.length,
-                    key: p.apiKeyEnc
-                      ? t("settings.providers.keySet")
-                      : t("settings.providers.noKey"),
-                  })}
-                  trailing={
-                    <div className="settings__provider-actions">
-                      <button
-                        type="button"
-                        className="settings__provider-action"
-                        onClick={() => startEdit(p)}
-                      >
-                        {t("settings.providers.edit")}
-                      </button>
-                      <button
-                        type="button"
-                        className="settings__provider-action settings__provider-action--danger"
-                        onClick={() => void remove(p.id)}
-                      >
-                        {t("settings.providers.delete")}
-                      </button>
-                    </div>
-                  }
-                />
-              </div>
-            ))
+            <div ref={listRef}>
+              {connectedProviders.map((p, i) => {
+                const active = drag?.from === i;
+                const shift = drag
+                  ? active
+                    ? drag.dy
+                    : i > drag.from && i <= drag.to
+                      ? -drag.height
+                      : i < drag.from && i >= drag.to
+                        ? drag.height
+                        : 0
+                  : 0;
+                return (
+                  <div
+                    key={p.id}
+                    data-provider-row={p.id}
+                    className={"providerRow" + (active ? " moving" : "")}
+                    style={{
+                      transform: shift
+                        ? "translateY(" + shift + "px)"
+                        : undefined,
+                    }}
+                  >
+                    <button
+                      className="providerGrip"
+                      title="Переместить провайдера"
+                      onPointerDown={(e) => startProviderDrag(e, i)}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                          e.preventDefault();
+                          void commitReorder(
+                            i,
+                            i + (e.key === "ArrowUp" ? -1 : 1),
+                          );
+                        }
+                      }}
+                    >
+                      ⠿
+                    </button>
+                    {i > 0 && <Divider />}
+                    <Row
+                      title={p.name}
+                      subtitle={t("settings.providers.summary", {
+                        api: p.api.toUpperCase(),
+                        count: p.models.length,
+                        key: p.apiKeyEnc
+                          ? t("settings.providers.keySet")
+                          : t("settings.providers.noKey"),
+                      })}
+                      trailing={
+                        <div className="settings__provider-actions">
+                          <button
+                            type="button"
+                            className="settings__provider-action"
+                            onClick={() => startEdit(p)}
+                          >
+                            {t("settings.providers.edit")}
+                          </button>
+                          <button
+                            type="button"
+                            className="settings__provider-action settings__provider-action--danger"
+                            onClick={() => void remove(p.id)}
+                          >
+                            {t("settings.providers.delete")}
+                          </button>
+                        </div>
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
           )}
         </Card>
       </div>
@@ -752,6 +910,9 @@ function ConnectDialog({
   const t = useT();
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
+  const [extraModels, setExtraModels] = useState<StoredModel[]>(
+    initial.models?.slice(1) ?? [],
+  );
   const initialModel = initial.defaultModel ?? "";
   const [modelId, setModelId] = useState(initialModel);
   const [label, setLabel] = useState(initial.modelLabel ?? initialModel);
@@ -978,7 +1139,23 @@ function ConnectDialog({
       const savedModels =
         kiroModelsList.length > 0
           ? kiroModelsList
-          : [{ id: modelId.trim(), label: label.trim() || modelId.trim() }];
+          : [
+              {
+                ...initial.models?.find((m) => m.id === modelId.trim()),
+                id: modelId.trim(),
+                label: label.trim() || modelId.trim(),
+              },
+              ...extraModels.map((m) => ({
+                ...m,
+                id: m.id.trim(),
+                label: m.label.trim() || m.id.trim(),
+              })),
+            ];
+      if (
+        savedModels.some((m) => !m.id) ||
+        new Set(savedModels.map((m) => m.id)).size !== savedModels.length
+      )
+        throw Error("Укажите уникальные ID моделей");
 
       await providersService.upsert({
         id,
@@ -1004,12 +1181,37 @@ function ConnectDialog({
     }
   }
 
-  return (
-    <div className="settings__modal-backdrop" onMouseDown={onCancel}>
+  useEffect(() => {
+    const root = document.getElementById("root");
+    const previous = document.activeElement as HTMLElement | null;
+    if (root) root.inert = true;
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+      }
+    }
+    window.addEventListener("keydown", escape, true);
+    return () => {
+      window.removeEventListener("keydown", escape, true);
+      if (root) root.inert = false;
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [onCancel]);
+  return createPortal(
+    <div
+      className="settings__modal-backdrop providerOverlay"
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        onCancel();
+      }}
+    >
       <div
         className="settings__modal settings__modal--connect"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label={initial.name}
       >
         <div className="settings__modal-header">
@@ -1241,6 +1443,98 @@ function ConnectDialog({
             </span>
           </label>
 
+          {!kiroModelsList.length && (
+            <div className="modelList">
+              {extraModels.map((m, i) => (
+                <div
+                  key={i}
+                  draggable
+                  onDragStart={(e) =>
+                    e.dataTransfer.setData(
+                      "application/x-nero-model",
+                      String(i),
+                    )
+                  }
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const src = e.dataTransfer.getData(
+                      "application/x-nero-model",
+                    );
+                    if (src) setExtraModels(move(extraModels, Number(src), i));
+                  }}
+                >
+                  <span>⠿</span>
+                  <input
+                    className="settings__input"
+                    value={m.id}
+                    placeholder="Model ID"
+                    onChange={(e) =>
+                      setExtraModels(
+                        extraModels.map((v, j) =>
+                          i === j ? { ...v, id: e.target.value } : v,
+                        ),
+                      )
+                    }
+                  />
+                  <input
+                    className="settings__input"
+                    value={m.label}
+                    placeholder="Название"
+                    onChange={(e) =>
+                      setExtraModels(
+                        extraModels.map((v, j) =>
+                          i === j ? { ...v, label: e.target.value } : v,
+                        ),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    title="Сделать основной"
+                    onClick={() => {
+                      setModelId(m.id);
+                      setLabel(m.label);
+                      setExtraModels(
+                        extraModels.map((v, j) =>
+                          i === j
+                            ? {
+                                ...initial.models?.find(
+                                  (a) => a.id === modelId,
+                                ),
+                                id: modelId,
+                                label,
+                              }
+                            : v,
+                        ),
+                      );
+                    }}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    title="Удалить модель"
+                    onClick={() =>
+                      setExtraModels(extraModels.filter((_, j) => i !== j))
+                    }
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setExtraModels([...extraModels, { id: "", label: "" }])
+                }
+              >
+                {document.documentElement.lang === "ru"
+                  ? "+ Добавить модель"
+                  : "+ Add model"}
+              </button>
+            </div>
+          )}
           {error && (
             <div className="settings__field-error" role="alert">
               {error}
@@ -1264,7 +1558,8 @@ function ConnectDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -1312,7 +1607,7 @@ function SkillsSection({ root }: { root: string | null }): JSX.Element {
     <>
       <header className="settings__page-header">
         <h1 className="settings__page-title">{t("settings.nav.skills")}</h1>
-        <p className="settings__page-sub">{t("settings.skills.sub")}</p>
+        <Manual kind="skill" root={root} reload={reload} />
       </header>
 
       <SectionLabel>
@@ -1339,7 +1634,10 @@ function SkillsSection({ root }: { root: string | null }): JSX.Element {
                   </div>
                   <div className="settings__row-text">
                     <div className="settings__row-title">
-                      <span className="settings__skill-cmd">{s.name}</span>
+                      <span className="settings__skill-cmd">/{s.name}</span>
+                    </div>
+                    <div className="settings__row-subtitle">
+                      {s.description}
                     </div>
                   </div>
                   <div className="settings__row-trailing">
@@ -1395,7 +1693,7 @@ function McpSection(): JSX.Element {
     <>
       <header className="settings__page-header">
         <h1 className="settings__page-title">{t("mcp.title")}</h1>
-        <p className="settings__page-sub">{t("settings.mcp.sub")}</p>
+        <Manual kind="mcp" reload={reload} />
       </header>
 
       <SectionLabel>
@@ -1429,6 +1727,17 @@ function McpSection(): JSX.Element {
                     </div>
                   </div>
                   <div className="settings__row-trailing">
+                    <button
+                      className="settings__provider-action"
+                      onClick={async () => {
+                        if (confirm("Удалить " + server.name + "?")) {
+                          await window.api.mcp.remove(server.id);
+                          reload();
+                        }
+                      }}
+                    >
+                      {t("settings.providers.delete")}
+                    </button>
                     <div className="settings__mcp-switch">
                       <Toggle
                         checked={server.enabled}
@@ -1513,7 +1822,7 @@ function AppearanceSection(): JSX.Element {
                 value={themeId}
                 options={options}
                 onChange={(v) => update(v)}
-                onPreview={(v) => applyThemeId(v)}
+                onPreview={(v) => applyThemeId(v, false)}
               />
             }
           />

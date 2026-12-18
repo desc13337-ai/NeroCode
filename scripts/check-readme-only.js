@@ -17,6 +17,7 @@ function walk(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory() && ignoredDirectories.has(entry.name)) continue;
     const absolute = path.join(directory, entry.name);
+    if (absolute === path.join(root,"resources","nero-market")) continue;
     if (entry.isDirectory()) walk(absolute);
     else if (entry.name.toLowerCase().endsWith(".md")) {
       markdown.push(path.relative(root, absolute).replaceAll(path.sep, "/"));

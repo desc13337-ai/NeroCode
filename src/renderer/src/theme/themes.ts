@@ -79,7 +79,7 @@ function expand(s: ThemeSpec): ThemeDef {
 const SPECS: ThemeSpec[] = [
   {
     id: "crab-dark",
-    name: "CrabCode Dark",
+    name: "NeroCode Dark",
     base: "dark",
     bg: "#0d0d0d",
     chrome: "#171717",
@@ -882,7 +882,7 @@ const SPECS: ThemeSpec[] = [
   },
   {
     id: "crab-light",
-    name: "CrabCode Light",
+    name: "NeroCode Light",
     base: "light",
     bg: "#e8e8e8",
     chrome: "#dcdcdc",

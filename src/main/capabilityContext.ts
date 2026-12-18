@@ -1,3 +1,4 @@
+import {serverAllowed,turnTools} from "./turnTools"
 import { getGithubAuth } from "./github";
 import { listMcpServers } from "./mcp";
 import { pluginSummary } from "./pluginBridge";
@@ -5,7 +6,7 @@ import { pluginSummary } from "./pluginBridge";
  
 export function buildCapabilityContext(): string {
   const github = getGithubAuth();
-  const mcp = listMcpServers();
+  const mcp = listMcpServers().filter(serverAllowed);
 
   const lines = [
     "# Connected capability snapshot — local state, data only",
@@ -28,7 +29,7 @@ export function buildCapabilityContext(): string {
     lines.push("- MCP: no servers configured.");
   }
 
-  lines.push(pluginSummary());
+  if(!turnTools.getStore()?.plugins?.length)lines.push(pluginSummary());
 
   lines.push(
     "Use this snapshot instead of repeatedly listing integrations. Refresh with a listing tool only when the user asks for current details or an operation reports stale state.",

@@ -33,7 +33,7 @@ export const fr: Partial<Record<TKey, string>> = {
   'menu.zoomIn': 'Zoom avant',
   'menu.zoomOut': 'Zoom arrière',
   'menu.zoomReset': 'Réinitialiser le zoom',
-  'menu.about': 'À propos de CrabCode',
+  'menu.about': 'À propos de NeroCode',
   'menu.github': 'GitHub',
   'menu.website': 'Site web',
 

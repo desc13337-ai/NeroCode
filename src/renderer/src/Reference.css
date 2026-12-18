@@ -1,4 +1,4 @@
-:root:not([data-theme="light"]) .app--agent {
+:root[data-theme-id="crab-dark"] .app--agent {
   --agent-shell-bg: #0d0d0d;
   --agent-chat-bg: #141414;
   --color-bg: #141414;
@@ -431,9 +431,9 @@ div.profile {
   order: -2;
 }
 .app--agent .ns--agent .ns__row {
-  padding-right: 26px;
+  padding-right: 43px;
 }
-@media (max-width: 1100px) {
+@media (max-width: 540px) {
   .app--agent .ns__agent-underbar {
     margin-top: 0;
     padding-left: 6px;

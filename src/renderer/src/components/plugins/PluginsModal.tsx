@@ -77,7 +77,7 @@ function MarketplaceSourceTabs({
         onClick={() => onChange("crabcode")}
         onKeyDown={selectWithKeyboard}
       >
-        CrabCode
+        NeroCode
       </button>
       <button
         type="button"
@@ -250,7 +250,7 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
 
     void (async () => {
       try {
-        const result = await searchStore({});
+        const result = await searchStore({source:marketplaceSource});
         if (!isMounted) return;
         setItems(result.plugins.map((plugin) => toMarketItem(plugin, lang)));
         setMarketError(result.error ?? null);
@@ -270,7 +270,7 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
     return () => {
       isMounted = false;
     };
-  }, [lang, searchStore]);
+  }, [lang, searchStore,marketplaceSource]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -401,6 +401,7 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
               />
             </div>
 
+            {marketplaceSource==="community"&&<button className="plugins-browse-btn" onClick={()=>{requestClose();emitAppEvent("browser:toggle",{on:true,url:"https://github.com/topics/claude-code-plugin"})}}>GitHub · Community plugins ↗</button>}
             {marketError && (
               <div className="plugins-market-error" role="alert">
                 <AlertTriangle size={15} aria-hidden="true" />
@@ -559,7 +560,7 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
                 )}
               </header>
 
-              {marketError && (
+            {marketError && (
                 <div className="plugins-market-error" role="alert">
                   <AlertTriangle size={15} aria-hidden="true" />
                   <span>{marketError}</span>
@@ -773,7 +774,7 @@ export const PluginsModal = memo(function PluginsModal({
                     <strong>
                       {selected.local
                         ? copy.local
-                        : `${copy.market} (${selected.marketplace || "CrabCode"})`}
+                        : `${copy.market} (${selected.marketplace?.replace(/^crabcode$/i,"NeroCode") || "NeroCode"})`}
                     </strong>
                   </div>
                   <div>

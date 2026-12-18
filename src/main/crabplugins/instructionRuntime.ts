@@ -335,7 +335,7 @@ export async function preparePluginInstruction(input: {
   const kind = match.kind;
   const agentPrompt = [
     "# Installed plugin preflight — completed before agent execution",
-    `The CrabCode host resolved and studied the installed ${kind} /${match.instruction.qualifiedName} before this model turn.`,
+    `The NeroCode host resolved and studied the installed ${kind} /${match.instruction.qualifiedName} before this model turn.`,
     "Do not call load_plugin_command, load_plugin_skill, or load_skill for this invocation: the complete, verified local instruction is already below.",
     "",
     "# Plugin study",

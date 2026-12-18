@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useCallback,
@@ -43,6 +42,8 @@ interface AppContextValue {
   activeConversation: Conversation | null;
   createConversation: (repositoryId: ID | null) => void;
   selectConversation: (id: ID) => void;
+  configureChat:(tools:NonNullable<Conversation["chatTools"]>)=>void;
+  closeChat: (id: ID, next: ID | null) => void;
   deleteConversation: (id: ID) => void;
   clearConversation: (id: ID) => void;
   renameConversation: (id: ID, title: string) => void;
@@ -91,7 +92,6 @@ type IdleCapableWindow = Window & {
 };
 
 const LOCAL_SAVE_DELAY_MS = 800;
-const DISK_SAVE_DELAY_MS = 900;
 
 function withRunning(ids: ID[], id: ID): ID[] {
   return ids.includes(id) ? ids : [...ids, id];
@@ -108,12 +108,11 @@ function planItemsFromTool(input: Record<string, unknown>): AgentPlanItem[] {
   for (const value of input.tasks.slice(0, 8)) {
     if (!value || typeof value !== "object" || Array.isArray(value)) continue;
     const record = value as Record<string, unknown>;
-    const label = String(record.label ?? "").trim().slice(0, 120);
+    const label = String(record.label ?? "")
+      .trim()
+      .slice(0, 120);
     const status = String(record.status ?? "pending");
-    if (
-      !label ||
-      !["pending", "in_progress", "completed"].includes(status)
-    )
+    if (!label || !["pending", "in_progress", "completed"].includes(status))
       continue;
     const rawId = String(record.id ?? items.length + 1)
       .trim()
@@ -230,7 +229,6 @@ function compactToolForDisk(tool: ToolCall): ToolCall {
   };
 }
 
- 
 function messagesForDisk(
   messages: Conversation["messages"],
 ): Conversation["messages"] {
@@ -360,50 +358,33 @@ export function AppProvider({
     };
   }, []);
 
-  
+  // The localStorage snapshot contains only the latest ten messages.
+  // Never write a snapshot over the full disk history during startup.
+  const loadedDiskConversationsRef = useRef(new Set<string>());
+  const savedMessages = useRef(new Map<string, Conversation["messages"]>());
   useEffect(() => {
     if (!window.api?.chats) return;
-    const savePromises: Promise<unknown>[] = [];
-    for (const [id, conv] of Object.entries(stateRef.current.conversations)) {
-      if (conv.messages && conv.messages.length > 0) {
-        savePromises.push(
-          window.api.chats.save(id, messagesForDisk(conv.messages)),
-        );
+    for (const id of loadedDiskConversationsRef.current) {
+      const messages = state.conversations[id]?.messages;
+      if (!messages) {
+        loadedDiskConversationsRef.current.delete(id);
+        savedMessages.current.delete(id);
+        continue;
       }
+      if (
+        !messages.length ||
+        messages === savedMessages.current.get(id) ||
+        messages.some((m) => m.streaming)
+      )
+        continue;
+      savedMessages.current.set(id, messages);
+      void window.api.chats.save(id, messagesForDisk(messages)).then((ok) => {
+        if (!ok && savedMessages.current.get(id) === messages)
+          savedMessages.current.delete(id);
+      });
     }
-    
-    void Promise.all(savePromises).then(() => {
-      dispatch({ type: "TRIM_INACTIVE_CONVERSATIONS" });
-      if (savePromises.length > 0) {
-        console.log(
-          `[chats] safely migrated ${savePromises.length} conversations to disk and trimmed localStorage`,
-        );
-      }
-    });
-  }, []);
+  }, [state.conversations]);
 
-  const loadedDiskConversationsRef = useRef<Set<string>>(new Set());
-
-  
-  useEffect(() => {
-    const activeId = state.activeConversationId;
-    if (!activeId || !window.api?.chats) return;
-    
-    if (!loadedDiskConversationsRef.current.has(activeId)) return;
-    const conv = state.conversations[activeId];
-    if (!conv || !conv.messages || conv.messages.length === 0) return;
-    if (conv.messages.some((message) => message.streaming)) return;
-    const messages = messagesForDisk(conv.messages);
-    const handle = window.setTimeout(() => {
-      console.log(
-        `[chats] Persisting active conversation ${activeId} to disk (${messages.length} messages)`,
-      );
-      void window.api.chats.save(activeId, messages);
-    }, DISK_SAVE_DELAY_MS);
-    return () => window.clearTimeout(handle);
-  }, [state.activeConversationId, state.conversations]);
-
-  
   useEffect(() => {
     const activeId = state.activeConversationId;
     if (!activeId || !window.api?.chats) return;
@@ -418,11 +399,14 @@ export function AppProvider({
         if (
           !currentConv ||
           !currentConv.messages ||
-          msgs.length > currentConv.messages.length
+          (msgs.length >= currentConv.messages.length &&
+            !currentConv.messages.some((m) => m.streaming) &&
+            !savedMessages.current.has(activeId))
         ) {
           console.log(
             `[chats] Loaded full history from disk for ${activeId} (${msgs.length} messages)`,
           );
+          savedMessages.current.set(activeId, msgs);
           dispatch({
             type: "SET_CONVERSATION_MESSAGES",
             conversationId: activeId,
@@ -434,15 +418,7 @@ export function AppProvider({
         currentConv.messages &&
         currentConv.messages.length > 0
       ) {
-        
         void window.api.chats.save(activeId, currentConv.messages);
-      } else if (
-        currentConv &&
-        (!currentConv.messages || currentConv.messages.length === 0)
-      ) {
-        
-        console.log(`[chats] purging ghost conversation ${activeId}`);
-        dispatch({ type: "DELETE_CONVERSATION", id: activeId });
       }
     });
 
@@ -515,9 +491,6 @@ export function AppProvider({
     });
   }, [state.repositories, state.activeRepositoryId]);
 
-  
-  
-  
   useEffect(() => {
     const active = state.repositories.find(
       (repository) => repository.id === state.activeRepositoryId,
@@ -558,6 +531,7 @@ export function AppProvider({
       const cached = cache.get(id);
       if (
         cached &&
+        cached.raw.chatTools===conv.chatTools && cached.raw.closed === conv.closed &&
         cached.raw.title === conv.title &&
         cached.raw.repositoryId === conv.repositoryId &&
         cached.raw.repositoryPath === conv.repositoryPath &&
@@ -782,7 +756,8 @@ export function AppProvider({
         cwd,
         access,
         editMode,
-        webEnabled,
+        currentState.conversations[targetId]?.chatTools?.web??webEnabled,
+        currentState.conversations[targetId]?.chatTools,
         {
           onChunk: (chunk) => {
             streamedChars += chunk.length;
@@ -964,6 +939,19 @@ export function AppProvider({
     dispatch({ type: "SELECT_CONVERSATION", id });
   }, []);
 
+  const configureChat=useCallback((tools:NonNullable<Conversation["chatTools"]>)=>{
+    const current=stateRef.current
+    if(current.activeConversationId){
+      dispatch({type:"CHAT_TOOLS",id:current.activeConversationId,tools})
+    }else{
+      const repo=current.repositories.find(r=>r.id===current.activeRepositoryId)
+      dispatch({type:"ADD_CONVERSATION",conversation:{...newConversation(repo?.id??null,repo?.path??null),chatTools:tools}})
+    }
+  },[])
+  const closeChat = useCallback(
+    (id: ID, next: ID | null) => dispatch({ type: "CLOSE_CHAT", id, next }),
+    [],
+  );
   const deleteConversation = useCallback((id: ID) => {
     dispatch({ type: "DELETE_CONVERSATION", id });
     if (window.api?.chats) {
@@ -1035,6 +1023,7 @@ export function AppProvider({
       activeConversation: activeConversationMeta,
       createConversation,
       selectConversation,
+      configureChat,closeChat,
       deleteConversation,
       clearConversation,
       renameConversation,
@@ -1064,6 +1053,7 @@ export function AppProvider({
     activeConversationMeta,
     createConversation,
     selectConversation,
+    configureChat,closeChat,
     deleteConversation,
     clearConversation,
     renameConversation,

@@ -1,0 +1,45 @@
+{
+  "name": "nerocode",
+  "plugins": [
+    {
+      "name": "nero-tests",
+      "source": "./nero-tests",
+      "version": "1.0.0",
+      "description": "Design regression tests for the selected change.",
+      "displayName": "Test Planner",
+      "ru": "План регрессионных тестов для выбранного изменения."
+    },
+    {
+      "name": "nero-notes",
+      "source": "./nero-notes",
+      "version": "1.0.0",
+      "description": "Turn a Git diff into release notes.",
+      "displayName": "Release Notes",
+      "ru": "Подготовка заметок о выпуске по изменениям Git."
+    },
+    {
+      "name": "nero-docs",
+      "source": "./nero-docs",
+      "version": "1.0.0",
+      "description": "Write usage examples for a module or function.",
+      "displayName": "Docs Companion",
+      "ru": "Примеры использования функций и модулей."
+    },
+    {
+      "name": "nero-review",
+      "source": "./nero-review",
+      "version": "1.0.0",
+      "description": "Review changes for bugs and regressions.",
+      "displayName": "Change Review",
+      "ru": "Проверка изменений на ошибки и регрессии."
+    },
+    {
+      "name": "nero-map",
+      "source": "./nero-map",
+      "version": "1.0.0",
+      "description": "Trace entry points and data flow.",
+      "displayName": "Project Map",
+      "ru": "Карта проекта, точек входа и потоков данных."
+    }
+  ]
+}

@@ -33,7 +33,7 @@ export const bn: Partial<Record<TKey, string>> = {
   'menu.zoomIn': 'বড় করুন',
   'menu.zoomOut': 'ছোট করুন',
   'menu.zoomReset': 'জুম রিসেট',
-  'menu.about': 'CrabCode সম্পর্কে',
+  'menu.about': 'NeroCode সম্পর্কে',
   'menu.github': 'GitHub',
   'menu.website': 'ওয়েবসাইট',
 

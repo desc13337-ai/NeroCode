@@ -86,6 +86,9 @@ export interface ChatMessage {
 }
 
 export interface Conversation {
+  chatTools?:import("../../../shared/chatTools").ChatTools;
+  closed?: boolean;
+  manualTitle?: boolean;
   id: ID;
   title: string;
   repositoryId: ID | null;

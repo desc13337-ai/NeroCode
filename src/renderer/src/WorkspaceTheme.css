@@ -1,0 +1,349 @@
+/* The provider dialog lives under body, outside the scrolling settings pane. */
+body .providerOverlay {
+  z-index: 10000;
+  padding: clamp(10px, 3vh, 24px);
+  color: var(--color-text);
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  -webkit-app-region: no-drag;
+}
+.providerOverlay .settings__modal--connect {
+  width: min(558px, 100%);
+  max-height: 100%;
+  border-radius: 18px;
+}
+.providerOverlay .settings__modal-body {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.providerOverlay .settings__modal-body > * {
+  flex-shrink: 0;
+}
+.providerOverlay .settings__modal-body :is(input, textarea):focus,
+.settings .manual :is(input, textarea, select):focus,
+.profileName input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+.settings .profileName input {
+  width: clamp(125px, 25vw, 220px);
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font:
+    14px "Segoe UI",
+    sans-serif;
+}
+.app .settings .settings__nav {
+  gap: 4px;
+}
+.app .settings .settings__nav-group {
+  padding: 0;
+  margin: 0;
+  gap: 2px;
+}
+.app .settings .settings__nav-item--active {
+  background: var(--color-surface-raised);
+}
+.settings .settings__page-header:has(.manual) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+.settings .manual {
+  margin: 0;
+  display: contents;
+}
+.settings .manual summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-radius: 9px;
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+.settings .manual summary::before {
+  content: "+";
+  font: 19px/1 "Segoe UI";
+}
+.settings .manual[open] summary::before {
+  content: "−";
+}
+.settings .manual summary:hover,
+.manual button:hover {
+  opacity: 0.86;
+}
+.settings .manual form {
+  grid-column: 1/-1;
+  padding: 16px;
+  gap: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: 14px;
+  animation: workspaceIn 0.18s ease-out;
+}
+.settings .manual form :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 13px;
+  border: 1px solid var(--color-border-strong);
+}
+.settings .manual form textarea {
+  min-height: 74px;
+  font:
+    13px/1.5 Consolas,
+    monospace;
+}
+.settings .manual small,
+.settings .settings__skill-icon {
+  color: var(--color-text-secondary);
+}
+.settings .manual button {
+  justify-self: end;
+  padding: 7px 16px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.settings .settings__skill-icon,
+.settings .settings__mcp-favicon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 9px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.settings .settings__mcp-favicon {
+  padding: 7px;
+}
+.settings .settings__skill-cmd {
+  color: var(--color-text);
+  font: 600 14px "Segoe UI";
+}
+.settings .settings__mcp-row .settings__row-trailing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings .settings__mcp-row .settings__provider-action {
+  color: var(--color-text-muted);
+  background: none;
+}
+.settings .settings__mcp-row .settings__provider-action:hover {
+  color: var(--color-danger);
+}
+/* Workspace panels inherit the selected palette. */
+.app--agent {
+  --agent-chat-bg: var(--color-bg);
+  --agent-shell-bg: var(--color-chrome);
+  color: var(--color-text);
+}
+:root:not([data-theme-id="crab-dark"]) .app--agent .modes {
+  background: var(--color-bg);
+}
+:root:not([data-theme-id="crab-dark"]) .app--agent .modes button {
+  color: var(--color-text-secondary);
+}
+:root:not([data-theme-id="crab-dark"])
+  .app--agent
+  .modes
+  button[aria-pressed="true"] {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+:root:not([data-theme-id="crab-dark"]) .pitch {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+:root:not([data-theme-id="crab-dark"]) .pitch > div {
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    var(--color-surface-raised),
+    var(--color-chrome)
+  );
+}
+:root:not([data-theme-id="crab-dark"]) .pitch p {
+  color: var(--color-text-secondary);
+}
+.app--agent .app__agent-center {
+  border-radius: 14px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.app--agent .app__agent-chat {
+  border-radius: inherit;
+}
+.app--agent .app__resizer {
+  width: 10px;
+  margin: 0 -1px;
+  align-items: center;
+}
+.app--agent .app__resizer .app__resizer-line {
+  width: 3px;
+  height: 52px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--color-text-secondary) 22%, transparent);
+  transition:
+    height 0.19s ease-out,
+    background 0.16s,
+    box-shadow 0.16s;
+}
+.app--agent .app__resizer:hover .app__resizer-line,
+.app--agent .app__main--resizing .app__resizer-line {
+  height: 94px;
+  background: var(--color-text-secondary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+.app--agent .chat--agent:not(.chat--empty) .chat__composer-wrap {
+  top: 0;
+  padding-bottom: 22px;
+  padding-inline: clamp(14px, 3vw, 48px);
+}
+.app--agent .ns--agent .ns__row {
+  padding-right: 44px;
+}
+.app--agent .ns--agent .ns__agent-underbar {
+  padding-right: 12px;
+}
+.chatToolsMenu {
+  position: fixed;
+  z-index: 3000;
+  width: min(292px, calc(100vw - 16px));
+  overflow: auto;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--color-border-strong);
+  box-shadow:
+    0 12px 40px #0004,
+    0 2px 6px #0002;
+  animation: workspaceIn 0.14s ease-out;
+}
+.chatToolsMenu button {
+  border: 0;
+  background: none;
+  color: inherit;
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.chatToolsMenu button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-text) 9%, transparent);
+}
+.chatToolsMenu button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.chatToolsMenu small {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.chatToolsMenu span,
+.chatToolsMenu button > svg:last-child:not(:first-child) {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.chatToolsMenu button > span + svg:last-child:not(:first-child) {
+  margin-left: 0;
+}
+.chatToolsMenu b {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.chatToolsMenu hr {
+  border: 0;
+  border-top: 1px solid var(--color-border-strong);
+  margin: 5px;
+}
+.chatToolsMenu i {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  border-radius: 20px;
+  padding: 3px;
+  width: 29px;
+  height: 17px;
+  background: var(--color-text-muted);
+}
+.chatToolsMenu i:after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--color-bg);
+}
+.chatToolsMenu [aria-checked="true"] i {
+  justify-content: end;
+  background: var(--color-text);
+}
+.chatToolsMenu .toolBatch {
+  display: flex;
+  gap: 3px;
+  margin: 4px;
+}
+.chatToolsMenu .toolBatch button {
+  font-size: 12px;
+  justify-content: center;
+  min-height: 26px;
+  background: var(--color-surface);
+}
+.chatToolsMenu input {
+  background: var(--color-bg);
+  color: inherit;
+  border: 1px solid var(--color-border);
+  padding: 8px;
+  width: 100%;
+  border-radius: 8px;
+}
+.toolChoices {
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.settings .settings__skill-icon .settings__skill-img {
+  color: inherit;
+  width: 18px;
+  height: 18px;
+}
+.providerOverlay
+  .settings__modal--connect
+  .settings__modal-footer
+  .settings__btn--primary:not(:disabled) {
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: transparent;
+  box-shadow: none;
+}
+.chatToolsMenu button > svg:only-child {
+  margin-left: 0;
+}

@@ -619,6 +619,20 @@ export function registerProviders(ipcMain_: typeof ipcMain): void {
     },
   );
 
+  handleIpc("providers:reorder", (_e, ids: string[]) => {
+    const known = new Set(cached.providers.map((p) => p.id));
+    const orderedIds = [...new Set(ids ?? [])].filter((id) => known.has(id));
+    if (orderedIds.length < 2) return sanitize(cached);
+    const orderedSet = new Set(orderedIds);
+    const moved = orderedIds
+      .map((id) => cached.providers.find((p) => p.id === id))
+      .filter((p): p is ProviderConfig => Boolean(p));
+    const rest = cached.providers.filter((p) => !orderedSet.has(p.id));
+    cached.providers = [...rest, ...moved];
+    persist();
+    return sanitize(cached);
+  });
+
   handleIpc("providers:remove", (_e, id: string) => {
     cached.providers = cached.providers.filter((p) => p.id !== id);
     if (cached.activeId === id) {

@@ -1,6 +1,6 @@
 {
   "name": "nerocode",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "NeroCode — an Electron + React AI development environment.",
   "main": "./out/main/index.js",
   "author": "NeroCode contributors and CrabCode",

@@ -1,3 +1,4 @@
+import {skillAllowed} from "./turnTools"
 import type { IpcMain } from "electron";
 import { handleIpc } from "./ipcHelper";
 import { promises as fs } from "node:fs";
@@ -240,7 +241,7 @@ async function httpGet(url: string): Promise<string | null> {
   try {
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "CrabCode",
+        "User-Agent": "NeroCode",
         Accept: "application/vnd.github.raw, text/plain, */*",
       },
     });
@@ -280,7 +281,7 @@ function encodeGitHubPath(path: string): string {
 
 async function httpGetBuffer(url: string): Promise<Buffer | null> {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "CrabCode" } });
+    const res = await fetch(url, { headers: { "User-Agent": "NeroCode" } });
     if (!res.ok) return null;
     return Buffer.from(await res.arrayBuffer());
   } catch {
@@ -292,7 +293,7 @@ async function httpGetJson<T>(url: string): Promise<T | null> {
   try {
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "CrabCode",
+        "User-Agent": "NeroCode",
         Accept: "application/vnd.github+json",
       },
     });
@@ -664,7 +665,7 @@ export async function loadSkill(
   name: string,
 ): Promise<LoadedSkill | null> {
   const safeName = sanitizeName(name);
-  if (!safeName) return null;
+  if (!safeName||!skillAllowed(safeName)) return null;
   if (root) await syncSkills(root);
   const dir = join(GLOBAL_DIR, safeName);
   try {
@@ -687,7 +688,7 @@ export async function loadSkill(
 }
 
 export async function buildSkillsCatalog(root: string): Promise<string> {
-  const skills = await listSkills(root);
+  const skills = (await listSkills(root)).filter(s=>skillAllowed(s.name));
   const fromPlugins = await pluginSkillsSection();
 
   const knowledge =
@@ -700,7 +701,7 @@ export async function buildSkillsCatalog(root: string): Promise<string> {
     "load_skill only when a skill is invoked or a task clearly matches one.\n" +
     "\n" +
     "## How to obtain / make skills\n" +
-    "- INSTALL from a single SKILL.md / folder / repo-root: `add_skill { url }`. For GitHub sources CrabCode " +
+    "- INSTALL from a single SKILL.md / folder / repo-root: `add_skill { url }`. For GitHub sources NeroCode " +
     "downloads the ENTIRE directory recursively, not only SKILL.md, and synchronizes it into every local project.\n" +
     '- INSTALL specific skills from a collection repo: `add_skill { url, skills: ["name1","name2"] }`. ' +
     "This is exactly what the command `npx skills add <repo> --skill <name> --skill <name>` means — each " +

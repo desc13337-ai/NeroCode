@@ -128,6 +128,7 @@ class AgentService {
     access: "normal" | "high",
     editMode: "auto" | "ask" | "readonly",
     webEnabled: boolean,
+    chatTools:import("../../../shared/chatTools").ChatTools|undefined,
     handlers: StreamHandlers,
   ): () => void {
     const wire: WireMessage[] = compactHistoryForTransport(history).map(
@@ -178,7 +179,7 @@ class AgentService {
       cwd,
       access,
       editMode,
-      webEnabled,
+      webEnabled,chatTools,
       reasoningEffort: getReasoningEffort(),
     });
 

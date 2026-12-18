@@ -424,7 +424,7 @@ function TitleBarBase({
         {!agentWindow && !isMac && (
           <img
             src={asset("sreda.png")}
-            alt="CrabCode"
+            alt="NeroCode"
             className="titlebar__logo"
           />
         )}

@@ -1,3 +1,4 @@
+import {serverAllowed,pluginAllowed,skillAllowed,forTurn} from "./turnTools"
 import { promises as fs, existsSync, realpathSync } from "node:fs";
 import {
   resolve,
@@ -45,11 +46,10 @@ import type { PluginInstructionKind } from "./crabplugins/commandRuntime";
 import { preparePluginInstruction } from "./crabplugins/instructionRuntime";
 import { pluginProcessEnv, withPluginPath } from "./crabplugins/paths";
 import {
-  ensureStoreMarketplace,
+  prepareCatalog,
   getStorePlugin,
   listStorePlugins,
   reportInstall,
-  STORE_MARKETPLACE_NAME,
 } from "./pluginStore";
 import {
   createLocalPlugin,
@@ -1049,7 +1049,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: "plugin_store",
     description:
-      "Browse and install plugins from the CrabCode plugin store. Actions: search (optional query, " +
+      "Browse and install plugins from the NeroCode plugin store. Actions: search (optional query, " +
       "category and source filters), details, install. Install only when the user explicitly asks " +
       "for that plugin.",
     parameters: {
@@ -1231,7 +1231,7 @@ async function loadInstalledPlugins(): Promise<LoadedPlugin[]> {
   
   await rescanLocalPlugins({ broadcast: false });
   const { plugins } = await listPlugins(crabPluginsOptions());
-  return plugins;
+  return plugins.filter(pluginAllowed);
 }
 
 async function loadPluginInstructionTool(
@@ -1868,7 +1868,7 @@ export async function runTool(
           text: JSON.stringify(await callMcpTool(server, tool, args), null, 2),
         };
       }
-      case "mcp_manage": { const a=String(input.action); const n=String(input.server??""); if(a==="list")return {text:JSON.stringify(listMcpServers().map(x=>({id:x.id,name:x.name,transport:x.transport,enabled:x.enabled})),null,2)}; if(a==="add"){addMcpServer({name:n,transport:String(input.transport??"stdio") as "stdio",command:String(input.command??""),args:input.args as string[],env:input.env as Record<string,string>,url:String(input.url??""),headers:input.headers as Record<string,string>});} else if(a==="remove")removeMcpServer(n); else setMcpServerEnabled(n,a==="enable"); return {text:`MCP ${a}: ${n}`,mutated:true}; }
+      case "mcp_manage": { const a=String(input.action); const n=String(input.server??""); if(a==="list")return {text:JSON.stringify(listMcpServers().filter(serverAllowed).map(x=>({id:x.id,name:x.name,transport:x.transport,enabled:x.enabled})),null,2)}; if(a==="add"){addMcpServer({name:n,transport:String(input.transport??"stdio") as "stdio",command:String(input.command??""),args:input.args as string[],env:input.env as Record<string,string>,url:String(input.url??""),headers:input.headers as Record<string,string>});} else if(a==="remove")removeMcpServer(n); else setMcpServerEnabled(n,a==="enable"); return {text:`MCP ${a}: ${n}`,mutated:true}; }
       case "github_manage": { const a=String(input.action),r=String(input.repo??""),p=String(input.path??root); let x:unknown; if(a==="repos")x=await listGithubRepositories(); else if(a==="clone")x=await cloneGithubRepository({fullName:r,cloneUrl:input.cloneUrl as string}); else if(a==="status")x=await getGithubRepositoryStatus(p); else if(a==="pull")x=await pullGithubRepository(p); else if(a==="branches")x=await listGithubBranches(p); else if(a==="checkout")x=await checkoutGithubBranch(p,String(input.branch??""),Boolean(input.create)); else if(a==="issues")x=await listGithubIssues(r,String(input.state??"open")); else if(a==="create_issue")x=await createGithubIssue(r,String(input.title??""),String(input.body??"")); else if(a==="pull_requests")x=await listGithubPullRequests(r,String(input.state??"open")); else x=await createGithubPullRequest(r,String(input.title??""),String(input.head??""),String(input.base??"main"),String(input.body??"")); return {text:JSON.stringify(x,null,2),mutated:["clone","pull","checkout","create_issue","create_pr"].includes(a)}; }
       case "plugin_manage": {
         const action = String(input.action ?? "");
@@ -2097,7 +2097,7 @@ export async function runTool(
               `\n\nInstall with add_skill { url: "${repo}", skills: ["<name>"] }.`,
           };
         }
-        const skills = await listSkills(root);
+        const skills = (await listSkills(root)).filter(s=>skillAllowed(s.name));
         if (skills.length === 0) return { text: "No skills installed yet." };
         return {
           text:
@@ -2283,7 +2283,7 @@ export async function runTool(
       }
 
       case "list_mcp_servers": {
-        const servers = listMcpServers();
+        const servers = listMcpServers().filter(serverAllowed);
         if (servers.length === 0) {
           return { text: "No MCP servers configured yet." };
         }
@@ -2464,7 +2464,7 @@ export async function runTool(
         }
         if (!root) return { text: "Error: no project is open." };
         const message =
-          String(input.message ?? "").trim() || "Update from CrabCode";
+          String(input.message ?? "").trim() || "Update from NeroCode";
         const paths = Array.isArray(input.paths)
           ? input.paths.map(String)
           : undefined;
@@ -2535,9 +2535,9 @@ export async function runTool(
           );
           if (already) return { text: `${entry.name} is already installed.` };
 
-          await ensureStoreMarketplace(crabPluginsOptions());
+          const marketplace=await prepareCatalog(entry.name,crabPluginsOptions());
           const result = await installPlugin(
-            `${entry.name}@${STORE_MARKETPLACE_NAME}`,
+            `${entry.name}@${marketplace}`,
             pluginScope(input.scope),
             crabPluginsOptions(),
             { refresh: true, enable: true },
@@ -2908,7 +2908,7 @@ async function searchProjectContext(
 }
 
 async function runtimeSnapshot() {
-  return getSnapshot(crabPluginsOptions());
+  return forTurn(await getSnapshot(crabPluginsOptions()));
 }
 
 async function pluginCommandEnvironment(
@@ -2955,7 +2955,7 @@ async function pluginCommandEnvironment(
 
 async function runtimeMcpServers(): Promise<McpServer[]> {
   const snapshot = await runtimeSnapshot();
-  const configured = listMcpServers();
+  const configured = listMcpServers().filter(serverAllowed);
   const pluginServers: McpServer[] = snapshot.mcpServers.map((definition) => {
     const plugin = snapshot.plugins.find((candidate) =>
       candidate.components.mcpServers.some(
@@ -2980,7 +2980,7 @@ async function runtimeMcpServers(): Promise<McpServer[]> {
       headers: definition.headers,
     };
   });
-  return [...configured, ...pluginServers];
+  return [...configured, ...pluginServers].filter(s=>s.enabled&&serverAllowed(s));
 }
 
 async function findRuntimeMcpServer(query: string): Promise<McpServer | undefined> {

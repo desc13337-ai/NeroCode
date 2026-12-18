@@ -1,0 +1,8 @@
+{
+  "name": "nero-map",
+  "description": "Trace entry points and data flow.",
+  "version": "1.0.0",
+  "author": {
+    "name": "NeroCode"
+  }
+}

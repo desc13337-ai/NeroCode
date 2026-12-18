@@ -128,7 +128,7 @@ async function ghRequest(
       Accept: "application/vnd.github+json",
       "Content-Type": "application/json",
       "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "CrabCode",
+      "User-Agent": "NeroCode",
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -179,7 +179,7 @@ export async function connectGithub(
     headers: {
       Authorization: `Bearer ${clean}`,
       Accept: "application/vnd.github+json",
-      "User-Agent": "CrabCode",
+      "User-Agent": "NeroCode",
     },
   });
   if (!response.ok)
@@ -437,7 +437,7 @@ export async function commitAndPush(payload: {
     : await runGit(["add", "-A"], path);
   if (add.code !== 0)
     return { ok: false, error: add.stderr.trim() || "git add failed" };
-  const name = cached.login || "CrabCode";
+  const name = cached.login || "NeroCode";
   const email = cached.login
     ? `${cached.login}@users.noreply.github.com`
     : "agent@crabcode.app";

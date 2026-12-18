@@ -1,0 +1,8 @@
+{
+  "name": "nero-docs",
+  "description": "Write usage examples for a module or function.",
+  "version": "1.0.0",
+  "author": {
+    "name": "NeroCode"
+  }
+}

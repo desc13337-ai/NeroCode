@@ -1,0 +1,230 @@
+.workspaceRow {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  transition: background 0.16s;
+  min-height: 27px;
+}
+.workspaceRow:hover,
+.workspaceRow.current,
+.archive:hover {
+  background: #8882;
+}
+.workspaceRow button,
+.archive {
+  font: 14px "Segoe UI";
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  padding: 5px 9px;
+}
+.workspaceRow button:first-child {
+  flex: 1;
+}
+.workspaceRow span,
+.archive {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspaceRow svg {
+  flex: none;
+}
+.workspaceRow button + button {
+  opacity: 0;
+  border-radius: 6px;
+  padding: 5px;
+}
+.workspaceRow:is(:hover, :focus-within) button + button {
+  opacity: 0.8;
+}
+.workspaceRow button + button:hover {
+  background: #8883;
+}
+.chatRow,
+.archive {
+  padding-left: 24px;
+  color: var(--color-text-secondary);
+}
+.chatRow.current {
+  color: var(--color-text);
+}
+.archive {
+  display: block;
+  width: 100%;
+  padding-left: 33px;
+  font-size: 12px;
+}
+.repo {
+  margin-bottom: 8px;
+}
+.insertAt {
+  box-shadow: inset 0 2px #a99ce8;
+}
+.workspaceRow .session__rename,
+.projectGrid .session__rename {
+  min-width: 0;
+  width: 100%;
+  background: #8882;
+  color: inherit;
+  border: 1px solid #8886;
+  padding: 5px;
+  border-radius: 6px;
+}
+.projectGrid > div {
+  min-width: 0;
+}
+.projectGrid button {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.projectGrid i:before,
+.projectGrid i:after {
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.25, 1),
+    box-shadow 0.3s;
+}
+.projectGrid i[data-pages="0"]:before {
+  display: none;
+}
+.projectGrid i[data-pages="1"]:before {
+  box-shadow: none;
+}
+.projectGrid i[data-pages="2"]:before {
+  box-shadow: -8px 8px #999;
+}
+.projectGrid button:hover i:before {
+  transform: translateY(-9px) rotate(3deg);
+}
+.projectGrid button:hover i:after {
+  transform: perspective(220px) rotateX(-22deg);
+  transform-origin: bottom;
+}
+.projectGrid button:hover i[data-pages="3"]:before {
+  box-shadow:
+    -12px 9px #aaa,
+    12px 10px #777;
+}
+.gallery,
+.plugins-manager-modal,
+.pitch,
+.settings__main-content,
+.chatRows {
+  animation: workspaceIn 0.21s ease-out;
+}
+.projectGrid > div {
+  animation: workspaceIn 0.32s ease-out backwards;
+}
+.projectGrid > div:nth-child(2) {
+  animation-delay: 45ms;
+}
+.projectGrid > div:nth-child(n + 3) {
+  animation-delay: 90ms;
+}
+@keyframes workspaceIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+}
+.providerRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  transition: transform 0.2s;
+}
+.providerRow > .settings__row {
+  flex: 1;
+  min-width: 0;
+}
+.providerRow.moving {
+  background: var(--color-surface-raised);
+  z-index: 3;
+  transition: none;
+  box-shadow: 0 6px 20px #0004;
+}
+.providerGrip {
+  cursor: grab;
+  touch-action: none;
+  font-size: 21px;
+  color: var(--color-text-secondary);
+  background: none;
+  border: none;
+  padding: 10px;
+}
+.manual {
+  margin: 14px 0;
+}
+.manual summary {
+  cursor: pointer;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.manual form {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+}
+.manual :is(input, textarea, select, button) {
+  border: 1px solid #8884;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: inherit;
+  background: var(--color-surface);
+  font: inherit;
+}
+.manual textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+.manual button {
+  cursor: pointer;
+  justify-self: start;
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.manual [role="alert"] {
+  color: #e88578;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery,
+  .plugins-manager-modal,
+  .pitch,
+  .settings__main-content,
+  .chatRows,
+  .projectGrid > div {
+    animation: none;
+  }
+  .projectGrid i:before,
+  .projectGrid i:after,
+  .providerRow {
+    transition: none;
+  }
+}
+.modelList > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.modelList input {
+  min-width: 0;
+  flex: 1;
+}
+.modelList button {
+  background: #8882;
+  border: 0;
+  color: inherit;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.modelList span {
+  cursor: grab;
+}

@@ -1,0 +1,8 @@
+{
+  "name": "nero-tests",
+  "description": "Design regression tests for the selected change.",
+  "version": "1.0.0",
+  "author": {
+    "name": "NeroCode"
+  }
+}

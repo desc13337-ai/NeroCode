@@ -26,6 +26,8 @@ export type Action =
   | { type: "SYNC_EXTERNAL_STATE"; payload: AppState }
   | { type: "CREATE_CONVERSATION"; repositoryId: ID | null }
   | { type: "ADD_CONVERSATION"; conversation: Conversation }
+  | { type: "CLOSE_CHAT"; id: ID; next: ID | null }
+  | { type:"CHAT_TOOLS"; id: ID; tools:NonNullable<Conversation["chatTools"]> }
   | { type: "SELECT_CONVERSATION"; id: ID }
   | { type: "RENAME_CONVERSATION"; id: ID; title: string }
   | { type: "DELETE_CONVERSATION"; id: ID }
@@ -92,7 +94,6 @@ export type Action =
       conversationId: ID;
       messages: import("../domain/types").ChatMessage[];
     }
-  | { type: "TRIM_INACTIVE_CONVERSATIONS"; activeId?: ID | null }
   | { type: "SET_VIEW"; view: View };
 
 function touch(conv: Conversation): Conversation {
@@ -146,7 +147,7 @@ export function appReducer(state: AppState, action: Action): AppState {
     case "SYNC_EXTERNAL_STATE":
       return {
         ...action.payload,
-        
+
         view: state.view,
       };
 
@@ -167,6 +168,7 @@ export function appReducer(state: AppState, action: Action): AppState {
         ...state,
         repositories,
         conversations: { ...state.conversations, [conv.id]: conv },
+        activeRepositoryId: conv.repositoryId,
         activeConversationId: conv.id,
         view: "chat",
       };
@@ -185,26 +187,42 @@ export function appReducer(state: AppState, action: Action): AppState {
         ...state,
         repositories,
         conversations: { ...state.conversations, [conv.id]: conv },
+        activeRepositoryId: conv.repositoryId,
         activeConversationId: conv.id,
         view: "chat",
       };
     }
 
-    case "SELECT_CONVERSATION": {
-      
-      const conversations = { ...state.conversations };
-      for (const [cid, conv] of Object.entries(conversations)) {
-        if (cid !== action.id && conv.messages && conv.messages.length > 10) {
-          conversations[cid] = {
-            ...conv,
-            messages: conv.messages.slice(-10),
-          };
-        }
-      }
+    case "CLOSE_CHAT": {
+      const c = state.conversations[action.id];
+      if (!c) return state;
       return {
         ...state,
-        activeConversationId: action.id,
-        conversations,
+        activeConversationId:
+          state.activeConversationId === action.id
+            ? action.next
+            : state.activeConversationId,
+        conversations: {
+          ...state.conversations,
+          [c.id]: { ...c, closed: true },
+        },
+      };
+    }
+    case "CHAT_TOOLS": {
+      const c=state.conversations[action.id]
+      if(!c)return state
+      return {...state,conversations:{...state.conversations,[c.id]:{...c,chatTools:action.tools}}}
+    }
+    case "SELECT_CONVERSATION": {
+      const c = state.conversations[action.id];
+      if (!c) return state;
+      return {
+        ...state,
+        activeConversationId: c.id,
+        activeRepositoryId: c.repositoryId,
+        conversations: c.closed
+          ? { ...state.conversations, [c.id]: { ...c, closed: false } }
+          : state.conversations,
         view: "chat",
       };
     }
@@ -214,7 +232,7 @@ export function appReducer(state: AppState, action: Action): AppState {
         ? state.repositories.find((r) => r.path === action.repository.path)
         : undefined;
       if (existing) {
-        return { ...state, activeRepositoryId: existing.id, view: "chat" };
+        return appReducer(state, { type: "SELECT_PROJECT", id: existing.id });
       }
       const restoredIds = action.repository.path
         ? Object.values(state.conversations)
@@ -257,7 +275,10 @@ export function appReducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         activeRepositoryId: action.id,
-        activeConversationId: repo.conversationIds[0] ?? null,
+        activeConversationId:
+          repo.conversationIds.find(
+            (id) => state.conversations[id] && !state.conversations[id].closed,
+          ) ?? null,
         view: "chat",
       };
     }
@@ -319,7 +340,11 @@ export function appReducer(state: AppState, action: Action): AppState {
         ...state,
         conversations: {
           ...state.conversations,
-          [action.id]: touch({ ...conv, title: action.title }),
+          [action.id]: touch({
+            ...conv,
+            manualTitle: true,
+            title: action.title,
+          }),
         },
       };
     }
@@ -373,7 +398,10 @@ export function appReducer(state: AppState, action: Action): AppState {
         action.role === "user" && conv.messages.length === 0;
       const updated: Conversation = touch({
         ...conv,
-        title: isFirstUserMessage ? deriveTitle(action.content) : conv.title,
+        title:
+          isFirstUserMessage && !conv.manualTitle
+            ? deriveTitle(action.content)
+            : conv.title,
         messages: [
           ...conv.messages,
           {
@@ -411,9 +439,7 @@ export function appReducer(state: AppState, action: Action): AppState {
 
       const m = msgs[msgIdx];
       let segments: MessageSegment[] | undefined;
-      
-      
-      
+
       if (m.segments) {
         segments = [...m.segments];
         const lastSeg = segments[segments.length - 1];
@@ -746,23 +772,6 @@ export function appReducer(state: AppState, action: Action): AppState {
           },
         },
       };
-    }
-
-    case "TRIM_INACTIVE_CONVERSATIONS": {
-      
-      const activeId = action.activeId ?? state.activeConversationId;
-      const conversations = { ...state.conversations };
-      let changed = false;
-      for (const [cid, conv] of Object.entries(conversations)) {
-        if (cid !== activeId && conv.messages && conv.messages.length > 10) {
-          conversations[cid] = {
-            ...conv,
-            messages: conv.messages.slice(-10),
-          };
-          changed = true;
-        }
-      }
-      return changed ? { ...state, conversations } : state;
     }
 
     case "SET_VIEW":

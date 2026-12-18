@@ -1,3 +1,4 @@
+import {forTurn} from "./turnTools"
 
 
 
@@ -44,12 +45,11 @@ import {
   removeLocalPlugin,
 } from "./pluginLocal";
 import {
-  ensureStoreMarketplace,
+  prepareCatalog,
   getStorePlugin,
   listStorePlugins,
   reportInstall,
   storeBaseUrl,
-  STORE_MARKETPLACE_NAME,
 } from "./pluginStore";
 import {
   refreshPluginSummary,
@@ -153,7 +153,7 @@ export async function dispatchCrabPluginHooks(
 ): Promise<ReturnType<typeof aggregateHookResults>> {
   const snapshot = await getSnapshot(crabPluginsOptions());
   const results = await runMatchingHooks(
-    snapshot.hooks,
+    forTurn(snapshot).hooks,
     event,
     { ...payload, hook_event_name: event },
     { matcherValue, cwd: projectRoot ?? undefined },
@@ -356,7 +356,7 @@ export function registerCrabPluginsIpc(): void {
         ? payload.kind
         : "auto";
     return preparePluginInvocation({
-      plugins,
+      plugins:plugins.filter(p=>!Array.isArray(payload.excluded)||!payload.excluded.includes(p.qualifiedName)),
       invocation: asString(payload.invocation),
       kind: requestedKind,
     });
@@ -419,10 +419,10 @@ export function registerCrabPluginsIpc(): void {
     const id=normalizeMarketplacePluginName(requestedId);
     const storeEntry=await getStorePlugin(id);
     if(!storeEntry) return {ok:false,error:`The store does not know "${id}".`};
-    try { await ensureStoreMarketplace(crabPluginsOptions()); }
-    catch(error){ return {ok:false,error:`Could not refresh the CrabCode marketplace: ${error instanceof Error?error.message:String(error)}`}; }
+    let marketplace:string;try { marketplace=await prepareCatalog(id,crabPluginsOptions()); }
+    catch(error){ return {ok:false,error:`Could not refresh the NeroCode marketplace: ${error instanceof Error?error.message:String(error)}`}; }
     const result = await installPlugin(
-      `${id}@${STORE_MARKETPLACE_NAME}`,
+      `${id}@${marketplace}`,
       asScope(payload.scope),
       crabPluginsOptions(),
       { refresh: true, enable: true },
@@ -432,9 +432,9 @@ export function registerCrabPluginsIpc(): void {
       const installed=(await listPlugins(crabPluginsOptions())).plugins.find(p=>p.qualifiedName===result.id);
       const blocking=installed?.diagnostics.find(d=>d.level==="error");
       if(!installed||!installed.enabled||blocking){
-        await uninstallPlugin(result.id??`${id}@${STORE_MARKETPLACE_NAME}`,asScope(payload.scope),crabPluginsOptions());
+        await uninstallPlugin(result.id??`${id}@${marketplace}`,asScope(payload.scope),crabPluginsOptions());
         invalidateSnapshot(); broadcastChanged();
-        return {ok:false,error:blocking?.message??(!installed?"Downloaded, but CrabCode could not register the plugin.":"The plugin could not be enabled.")};
+        return {ok:false,error:blocking?.message??(!installed?"Downloaded, but NeroCode could not register the plugin.":"The plugin could not be enabled.")};
       }
       void reportInstall(id); broadcastChanged();
       return {...result,verified:true,plugin:installed};

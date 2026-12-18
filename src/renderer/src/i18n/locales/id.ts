@@ -33,7 +33,7 @@ export const id: Partial<Record<TKey, string>> = {
   'menu.zoomIn': 'Perbesar',
   'menu.zoomOut': 'Perkecil',
   'menu.zoomReset': 'Atur ulang zoom',
-  'menu.about': 'Tentang CrabCode',
+  'menu.about': 'Tentang NeroCode',
   'menu.github': 'GitHub',
   'menu.website': 'Situs web',
 

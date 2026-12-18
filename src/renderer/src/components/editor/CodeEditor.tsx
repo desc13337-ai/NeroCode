@@ -1,3 +1,6 @@
+import {move} from "../../lib/move"
+import {ContextMenu} from "../sidebar/ContextMenu"
+import {usePersistentState} from "../../lib/uiPersist"
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { X, ChevronRight, Columns2, ArrowUp } from '../icons/lucide'
 import Editor, { type OnMount } from '@monaco-editor/react'
@@ -192,6 +195,9 @@ function CodeEditorBase(): JSX.Element {
   const repoPath =
     state.repositories.find((r) => r.id === state.activeRepositoryId)?.path ?? null
   const activeRepoId = state.activeRepositoryId
+  const [aliases,setAliases]=usePersistentState<Record<string,string>>("editor.tabNames",{})
+  const [tabMenu,openTabMenu]=useState<{x:number;y:number;path:string}|null>(null)
+  const [editingTab,editTab]=useState<string|null>(null)
   const [files, setFiles] = useState<OpenFile[]>([])
   const [activePath, setActivePath] = useState<string | null>(null)
   const [themeId, setThemeId] = useState(getThemeId())
@@ -1304,6 +1310,7 @@ function CodeEditorBase(): JSX.Element {
   }
 
   function doCloseTab(path: string): void {
+    if(splitPath===path)setSplitPath(null)
     const closing = files.find((f) => f.path === path)
     if (closing) lspDidClose(langOverride[path] ?? languageForFile(closing.name), path)
     setFiles((prev) => {
@@ -1362,9 +1369,22 @@ function CodeEditorBase(): JSX.Element {
 
   return (
     <div className="ceditor">
-      <div className="ceditor__tabs">
-        {files.map((f) => (
+      {tabMenu&&<ContextMenu x={tabMenu.x} y={tabMenu.y} variant="plain" items={[
+       {label:"Изменить название вкладки",shortcut:"Ctrl+M",onClick:()=>editTab(tabMenu.path)},
+       {label:"Закрыть вкладку",onClick:()=>closeTab(tabMenu.path)}
+      ]} onClose={()=>openTabMenu(null)}/>}
+      <div className="ceditor__tabs" onKeyDown={e=>{if(e.ctrlKey&&e.code==="KeyM"){e.preventDefault();editTab(activePath)}}}>
+        {files.map((f) => editingTab===f.path?<input key={f.path} className="session__rename" autoFocus defaultValue={aliases[f.path]||f.name} onFocus={e=>e.target.select()} onBlur={e=>{
+         const value=e.target.value.trim()
+         setAliases(prev=>({...prev,[f.path]:value||f.name}));editTab(null)
+        }} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape"){e.currentTarget.value=aliases[f.path]||f.name;e.currentTarget.blur()}}}/>:(
           <button
+            draggable
+            onDragStart={e=>e.dataTransfer.setData("application/x-nero-file",f.path)}
+            onDragOver={e=>{if(e.dataTransfer.types.includes("application/x-nero-file"))e.preventDefault()}}
+            onDrop={e=>{e.preventDefault();const path=e.dataTransfer.getData("application/x-nero-file");setFiles(prev=>move(prev,prev.findIndex(item=>item.path===path),prev.findIndex(item=>item.path===f.path)))}}
+            onContextMenu={e=>{e.preventDefault();openTabMenu({x:e.clientX,y:e.clientY,path:f.path})}}
+            onKeyDown={e=>{if(e.ctrlKey&&e.code==="KeyM"){e.preventDefault();e.stopPropagation();editTab(f.path)}}}
             key={f.path}
             type="button"
             className={`ceditor__tab${f.path === activePath ? ' ceditor__tab--active' : ''}${f.path === splitPath ? ' ceditor__tab--split' : ''}`}
@@ -1383,7 +1403,7 @@ function CodeEditorBase(): JSX.Element {
             data-tip={f.path}
           >
             <img src={fileIcon(f.name)} alt="" className="ceditor__tab-icon" />
-            <span className="ceditor__tab-name">{f.name}</span>
+            <span className="ceditor__tab-name">{aliases[f.path]||f.name}</span>
             {f.dirty && <span className="ceditor__tab-dot" aria-label="unsaved" />}
             <span
               className="ceditor__tab-close"
@@ -1392,7 +1412,7 @@ function CodeEditorBase(): JSX.Element {
               aria-label={t('editor.close')}
               onClick={(e) => closeTab(f.path, e)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') closeTab(f.path)
+                if (e.key === 'Enter'||e.key===' '){e.preventDefault();e.stopPropagation();closeTab(f.path)}
               }}
             >
               <X size={13} />

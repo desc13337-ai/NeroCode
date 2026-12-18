@@ -52,7 +52,7 @@ const en = {
   "menu.zoomIn": "Zoom in",
   "menu.zoomOut": "Zoom out",
   "menu.zoomReset": "Reset zoom",
-  "menu.about": "About CrabCode",
+  "menu.about": "About NeroCode",
   "menu.github": "GitHub",
   "menu.website": "Website",
 
@@ -526,7 +526,7 @@ const en = {
   "settings.appearance.sound": "Sound effects",
   "settings.appearance.soundSub":
     "Play sounds when the agent finishes or is stopped",
-  "settings.skills.sub": "Ask the agent to connect Skills.",
+  "settings.skills.sub": "Add a skill to the selected project.",
   "settings.skills.add": "Add a skill",
   "settings.skills.urlLabel": "GitHub URL",
   "settings.skills.urlHint":
@@ -534,14 +534,14 @@ const en = {
   "settings.skills.addBtn": "Add skill",
   "settings.skills.installed": "Installed ({n})",
   "settings.skills.emptyTitle": "No skills yet",
-  "settings.skills.emptySub": "Ask the agent to connect Skills.",
+  "settings.skills.emptySub": "Add a skill to the selected project.",
   "settings.skills.noDesc": "No description",
   "settings.skills.remove": "Remove skill",
   "settings.skills.noProject": "No project open",
   "settings.skills.noProjectSub": "Open a project folder to manage its skills.",
   "settings.mcp.sub": "MCP servers connected to the agent.",
   "settings.mcp.connected": "Connected ({n})",
-  "settings.mcp.emptySub": "Ask the agent to connect an MCP server.",
+  "settings.mcp.emptySub": "Add a server using the form above.",
   "settings.mcp.enabled": "Enabled",
   "settings.mcp.disabled": "Disabled",
 
@@ -578,7 +578,7 @@ const en = {
   "mcp.save": "Save",
   "mcp.saving": "Saving…",
 
-  "context.title": "CrabCode context",
+  "context.title": "NeroCode context",
   "context.used": "{percent}% used",
   "context.tokens": "{used} / {limit} tokens",
   "context.close": "Close context details",

@@ -1,3 +1,4 @@
+import {forTurn} from "./turnTools"
 
 
 
@@ -29,7 +30,7 @@ function engineOptions(): EngineOptions {
 export async function pluginSkills(): Promise<PluginSkill[]> {
   try {
     const snapshot = await getSnapshot(engineOptions());
-    return snapshot.skills;
+    return forTurn(snapshot).skills;
   } catch {
     return [];
   }
@@ -39,7 +40,7 @@ export async function pluginSkills(): Promise<PluginSkill[]> {
 export async function pluginMcpServers(): Promise<PluginMcpServerDef[]> {
   try {
     const snapshot = await getSnapshot(engineOptions());
-    return snapshot.mcpServers;
+    return forTurn(snapshot).mcpServers;
   } catch {
     return [];
   }

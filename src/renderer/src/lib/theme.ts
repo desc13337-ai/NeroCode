@@ -29,15 +29,16 @@ export function getThemeId(): string {
   return currentId
 }
 
-export function applyThemeId(id: string): void {
+export function applyThemeId(id: string,persist=true): void {
   const def = getThemeDef(id)
-  currentId = def.id
+  if(persist)currentId = def.id
   const root = document.documentElement
   root.setAttribute('data-theme', def.base)
   
   root.setAttribute('data-theme-id', def.id)
   for (const key of THEME_VAR_KEYS) root.style.removeProperty(key)
   for (const [key, value] of Object.entries(def.vars)) root.style.setProperty(key, value)
+  if(!persist)return
   try {
     localStorage.setItem(ID_KEY, def.id)
     localStorage.setItem(LEGACY_KEY, def.base)

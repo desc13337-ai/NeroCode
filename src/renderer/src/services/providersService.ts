@@ -105,6 +105,11 @@ class ProvidersService {
     return this.publish(state);
   }
 
+  async reorder(ids:string[]):Promise<ProvidersState>{
+    const next=await window.api.providers.reorder(ids) as ProvidersState
+    this.notifyPeers()
+    return this.publish(next)
+  }
   async remove(id: string): Promise<ProvidersState> {
     const state = (await window.api.providers.remove(id)) as ProvidersState;
     this.notifyPeers();

@@ -1,0 +1,8 @@
+{
+  "name": "nero-review",
+  "description": "Review changes for bugs and regressions.",
+  "version": "1.0.0",
+  "author": {
+    "name": "NeroCode"
+  }
+}

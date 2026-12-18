@@ -1,0 +1,8 @@
+{
+  "name": "nero-notes",
+  "description": "Turn a Git diff into release notes.",
+  "version": "1.0.0",
+  "author": {
+    "name": "NeroCode"
+  }
+}

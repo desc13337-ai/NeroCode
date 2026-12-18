@@ -1,3 +1,4 @@
+import {turnTools} from "./turnTools"
 import {
   app,
   BrowserWindow,
@@ -107,6 +108,7 @@ interface SendOptions {
   access?: "normal" | "high";
   editMode?: "auto" | "ask" | "readonly";
   webEnabled?: boolean;
+        chatTools?: import("../shared/chatTools").ChatTools;
   reasoningEffort?: ReasoningEffort;
   commandExecutionRequested?: boolean;
   computerAccessRequested?: boolean;
@@ -1619,7 +1621,7 @@ async function loopOpenAI(
         "agent:error",
         requestId,
         isPublicOpenCode
-          ? `CrabCode free models are temporarily unavailable (${res.status}). Please retry shortly.`
+          ? `NeroCode free models are temporarily unavailable (${res.status}). Please retry shortly.`
           : `Request failed (${res.status}): ${text}`,
       );
       return;
@@ -2443,7 +2445,7 @@ async function loopGemini(
         try {
           const onboardBody = JSON.stringify({
             tierId: "g1-pro-tier",
-            metadata: { clientName: "CrabCode", clientVersion: "0.1.0" },
+            metadata: { clientName: "NeroCode", clientVersion: "0.1.0" },
           });
           await fetch(`${CC_BASE}/v1internal:onboardUser`, {
             method: "POST",
@@ -3502,7 +3504,7 @@ async function mockStream(
 ): Promise<void> {
   const last = messages[messages.length - 1]?.content ?? "";
   const reply =
-    `Я CrabCode — AI-агент. Вы написали: "${last.slice(0, 120)}". ` +
+    `Я NeroCode — AI-агент. Вы написали: "${last.slice(0, 120)}". ` +
     `Чтобы я мог создавать и редактировать файлы и выполнять команды, ` +
     `откройте Settings → Providers и подключите модель.`;
   for (const token of reply.split(/(\s+)/)) {
@@ -3523,10 +3525,10 @@ export function registerAgent(ipcMain: IpcMain): void {
       const send: Emit = (channel, ...args) => {
         if (!event.sender.isDestroyed()) event.sender.send(channel, ...args);
       };
-      void runAgent(send, requestId, messages, {
+      void turnTools.run(opts?.chatTools??{},()=>runAgent(send, requestId, messages, {
         ...(opts ?? { cwd: null }),
         abortSignal: controller.signal,
-      })
+      }))
         .catch((error: unknown) => {
           if (!controller.signal.aborted) {
             send(

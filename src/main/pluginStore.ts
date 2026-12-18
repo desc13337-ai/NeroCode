@@ -1,15 +1,6 @@
-
-
-
-
-
-
-
-
-
-
-
-
+import { app } from "electron";
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
 
 import {
   addMarketplace,
@@ -18,13 +9,50 @@ import {
 } from "./crabplugins/registry";
 import type { EngineOptions } from "./crabplugins/registry";
 
- 
 const DEFAULT_STORE_HOST = "crabcode-pl-store-three.vercel.app";
 const DEFAULT_STORE_URL = ["https:", "", DEFAULT_STORE_HOST].join("/");
 
- 
 export const STORE_MARKETPLACE_NAME = "crabcode";
 
+const catalogRoot = join(
+  app.isPackaged ? process.resourcesPath : app.getAppPath(),
+  "resources",
+  "nero-market",
+);
+type Entry = {
+  name: string;
+  displayName: string;
+  description: string;
+  version: string;
+  ru: string;
+};
+const catalog = JSON.parse(
+  readFileSync(join(catalogRoot, ".crab-plugin", "marketplace.json"), "utf8"),
+) as { plugins: Entry[] };
+const builtins: StorePlugin[] = catalog.plugins.map((p) => ({
+  id: p.name,
+  name: p.name,
+  displayName: p.displayName,
+  version: p.version,
+  description: p.description,
+  author: "NeroCode",
+  category: "Development",
+  source: "crabcode",
+  repo: "",
+  repoUrl: "",
+  installId: p.name + "@nerocode",
+  components: { commands: 1 },
+  localizations: { ru: { description: p.ru, displayName: p.displayName } },
+}));
+export async function prepareCatalog(id: string, options: EngineOptions) {
+  if (builtins.some((p) => p.name === id)) {
+    const added = await addMarketplace(catalogRoot, "user", options);
+    if (!added.ok) throw Error(added.error);
+    return "nerocode";
+  }
+  await ensureStoreMarketplace(options);
+  return STORE_MARKETPLACE_NAME;
+}
 const REQUEST_TIMEOUT_MS = 15_000;
 
 export interface StorePluginLocalization {
@@ -40,7 +68,7 @@ export interface StorePlugin {
   description: string;
   author: string;
   category: string;
-   
+
   source: string;
   repo: string;
   repoUrl: string;
@@ -52,12 +80,11 @@ export interface StorePlugin {
   components?: Record<string, number | boolean>;
   installs?: number;
   updatedAt?: string;
-   
+
   installId: string;
   localizations?: Record<string, StorePluginLocalization>;
 }
 
- 
 export function storeBaseUrl(): string {
   const configured = process.env["CRAB_PLUGIN_STORE_URL"]?.trim();
   return (
@@ -65,7 +92,6 @@ export function storeBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
- 
 export function storeCatalogUrl(): string {
   return `${storeBaseUrl()}/marketplace.zip`;
 }
@@ -161,12 +187,25 @@ export interface StoreListResult {
   error?: string;
 }
 
- 
 export async function listStorePlugins(params?: {
   query?: string;
   category?: string;
   source?: string;
 }): Promise<StoreListResult> {
+  const local = builtins.filter(
+    (p) =>
+      (!params?.query ||
+        [p.name, p.displayName, p.description, p.localizations?.ru?.description]
+          .join(" ")
+          .toLowerCase()
+          .includes(params.query.toLowerCase())) &&
+      (!params?.category ||
+        params.category === "all" ||
+        params.category === p.category),
+  );
+  if (params?.source === "crabcode" || params?.source === "nerocode")
+    return { plugins: local, categories: ["Development"] };
+  const bundled = params?.source === "community" ? [] : local;
   const search = new URLSearchParams();
   if (params?.query) search.set("q", params.query);
   if (params?.category && params.category !== "all")
@@ -182,20 +221,31 @@ export async function listStorePlugins(params?: {
       categories?: string[];
     }>(`/api/v1/plugins${suffix}`);
     return {
-      plugins: (payload.plugins ?? []).map(toStorePlugin),
+      plugins: [
+        ...bundled,
+        ...(payload.plugins ?? [])
+          .map(toStorePlugin)
+          .filter((p) => !builtins.some((b) => b.name === p.name))
+          .map((p) => ({ ...p, source: "community" })),
+      ],
       categories: payload.categories ?? [],
     };
   } catch (error) {
     return {
-      plugins: [],
-      categories: [],
-      error: error instanceof Error ? error.message : String(error),
+      plugins: bundled,
+      categories: ["Development"],
+      error: bundled.length
+        ? undefined
+        : error instanceof Error
+          ? error.message
+          : String(error),
     };
   }
 }
 
- 
 export async function getStorePlugin(id: string): Promise<StorePlugin | null> {
+  const local = builtins.find((p) => p.name === id);
+  if (local) return local;
   try {
     const payload = await requestJson<Record<string, unknown>>(
       `/api/v1/plugins/${encodeURIComponent(id)}`,
@@ -206,22 +256,16 @@ export async function getStorePlugin(id: string): Promise<StorePlugin | null> {
   }
 }
 
- 
 export async function reportInstall(id: string): Promise<void> {
+  if (builtins.some((p) => p.name === id)) return;
   try {
     await requestJson(`/api/v1/plugins/${encodeURIComponent(id)}/installs`, {
       method: "POST",
     });
-  } catch {
-    
-  }
+  } catch {}
 }
 
 let ensuring: Promise<void> | null = null;
-
-
-
-
 
 export async function ensureStoreMarketplace(
   options: EngineOptions,
@@ -259,15 +303,12 @@ export async function ensureStoreMarketplace(
         throw error;
       }
     })().finally(() => {
-      
-      
       ensuring = null;
     });
   }
   await ensuring;
 }
 
- 
 export function resetStoreMarketplaceCheck(): void {
   ensuring = null;
 }
