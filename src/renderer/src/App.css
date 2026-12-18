@@ -1,0 +1,471 @@
+/*
+ * Styrene B and Space Grotesk are Latin-only faces. Without unicode-range the
+ * browser may still use them for Cyrillic, and a locally installed copy whose
+ * Cyrillic table is partial or wrongly mapped then renders garbage instead of
+ * falling through to a font that actually has the glyphs. Pinning the range
+ * keeps these faces on Latin and lets Cyrillic resolve further down the stack.
+ */
+@font-face {
+  font-family: "Styrene B";
+  src:
+    local("Styrene B Regular"), local("StyreneB-Regular"), local("Styrene B");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range:
+    U+0000-036F, U+1E00-1EFF, U+2000-20CF, U+2100-24FF, U+2500-27BF,
+    U+2C60-2C7F, U+A720-A7FF, U+FB00-FB4F;
+}
+
+@font-face {
+  font-family: "Styrene B";
+  src: local("Styrene B Medium"), local("StyreneB-Medium");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  unicode-range:
+    U+0000-036F, U+1E00-1EFF, U+2000-20CF, U+2100-24FF, U+2500-27BF,
+    U+2C60-2C7F, U+A720-A7FF, U+FB00-FB4F;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: local("Space Grotesk"), local("SpaceGrotesk-Regular");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range:
+    U+0000-036F, U+1E00-1EFF, U+2000-20CF, U+2100-24FF, U+2500-27BF,
+    U+2C60-2C7F, U+A720-A7FF, U+FB00-FB4F;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: local("Space Grotesk Medium"), local("SpaceGrotesk-Medium");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  unicode-range:
+    U+0000-036F, U+1E00-1EFF, U+2000-20CF, U+2100-24FF, U+2500-27BF,
+    U+2C60-2C7F, U+A720-A7FF, U+FB00-FB4F;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  position: relative;
+  background: var(--color-bg);
+}
+
+.app__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--color-bg);
+}
+
+.app__row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.app__row--chat-left {
+  flex-direction: row-reverse;
+}
+
+.app__rightside {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-chrome);
+}
+
+.app__row--inner {
+  flex: 1;
+  min-height: 0;
+}
+
+.app__panel {
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--color-chrome);
+  border-radius: 0;
+  box-shadow: none;
+  transition: width var(--dur-base) var(--ease-in-out);
+}
+
+.app__main--resizing .app__panel {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app__panel {
+    transition: none;
+  }
+}
+
+.app__panel--left {
+  width: var(--left-w);
+  border-right: none;
+  border-radius: 0;
+}
+
+.app__panel--right {
+  width: var(--right-w);
+  border-left: none;
+  border-radius: 0;
+}
+
+.app__panel--collapsed {
+  width: 0;
+  margin: 0;
+  border-right: none;
+  border-left: none;
+  box-shadow: none;
+}
+
+.app__panel-inner {
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.app__panel-inner--right {
+  width: var(--right-w);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app__panel-inner--left {
+  width: var(--left-w);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app__resizer {
+  position: relative;
+  flex-shrink: 0;
+  width: 6px;
+  margin: 0 -3px;
+  cursor: col-resize;
+  display: flex;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+  z-index: var(--z-panel);
+}
+
+.app__resizer-line {
+  width: 1px;
+  height: 100%;
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.app__resizer:hover .app__resizer-line {
+  background: var(--color-accent);
+}
+
+.app__main--resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.app__main--resizing .app__resizer-line {
+  background: var(--color-accent);
+}
+
+.app__content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.app__agent-center {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.app--agent .ns__chip-wrap:has(.ns__session-btn) {
+  display: none;
+}
+
+.app--agent {
+  /* Cyrillic tail: the two display faces cover Latin only. */
+  --font-sans:
+    "Styrene B", "Space Grotesk", Inter, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+
+  --agent-shell-bg: color-mix(in srgb, var(--color-chrome) 88%, #000 12%);
+  --agent-chat-bg: var(--color-chrome);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  background: var(--agent-shell-bg);
+}
+
+/*
+ * The agent shell leads with Latin-only display faces, so a Russian string with
+ * an English word in it rendered in two different typefaces. For non-Latin UI
+ * languages use a single system family that covers both scripts.
+ */
+.app--agent:lang(ru),
+.app--agent:lang(zh),
+.app--agent:lang(hi),
+.app--agent:lang(ar),
+.app--agent:lang(bn) {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI", Inter, Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+}
+
+.app--agent > .titlebar,
+.app--agent > .titlebar::before,
+.app--agent .app__panel,
+.app--agent .sessions {
+  background: var(--agent-shell-bg);
+}
+
+.app--agent .app__main,
+.app--agent .app__rightside,
+.app--agent .app__row--inner {
+  background: var(--agent-shell-bg);
+}
+
+.app--agent .app__rightside {
+  box-sizing: border-box;
+  padding: 10px;
+}
+
+.app--agent .app__agent-center {
+  background: var(--agent-chat-bg);
+  border-radius: 11px;
+  overflow: hidden;
+}
+
+.app__agent-chat {
+  display: flex;
+  flex: 1 1 100%;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.app__agent-chat > .chat {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app__agent-center--with-browser {
+  flex-direction: row;
+}
+
+.app__agent-center--with-browser .app__agent-chat,
+.app__agent-browser {
+  flex: 1 1 50%;
+  width: 50%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app__agent-browser {
+  display: flex;
+  flex-direction: column;
+  background: var(--agent-chat-bg);
+  border-left: 1px solid
+    color-mix(in srgb, var(--color-border) 68%, transparent);
+}
+
+.app__agent-browser .browserp {
+  flex: 1;
+  min-height: 0;
+}
+
+.app--agent .chat,
+.app--agent .chat__scroll,
+.app--agent .chat__composer-wrap {
+  background: var(--agent-chat-bg);
+}
+
+.app--agent .chat {
+  border-radius: 11px;
+}
+
+.app--agent .app__terminal--open {
+  margin-top: 10px;
+  border-radius: 11px;
+  background: var(--agent-chat-bg);
+}
+
+.app__content--with-browser {
+  flex: 1 1 50%;
+}
+
+.app__content--hidden {
+  display: none;
+}
+
+.app__browser {
+  flex: 1 1 50%;
+  min-width: 0;
+  border-left: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.app__browser--full {
+  flex: 1 1 100%;
+  border-left: none;
+}
+
+.app__terminal {
+  flex-shrink: 0;
+  height: 0;
+  min-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  border-top: none;
+  border-radius: 0;
+  transition:
+    height var(--dur-base) var(--ease-in-out),
+    opacity var(--dur-base) var(--ease-in-out);
+}
+
+.app__terminal--open {
+  height: var(--term-h, 240px);
+  opacity: 1;
+}
+
+.app__rightside:has(.app__terminal--open) .app__content {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.app__hresizer {
+  flex-shrink: 0;
+  height: 6px;
+  margin: -3px 0;
+  cursor: row-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-panel);
+}
+
+.app__hresizer-line {
+  height: 1px;
+  width: 100%;
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.app__hresizer:hover .app__hresizer-line {
+  background: var(--color-accent);
+}
+
+.app__main--resizing .app__terminal {
+  transition: opacity var(--dur-base) var(--ease-in-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app__terminal {
+    transition: none;
+  }
+}
+
+.app__settings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  box-sizing: border-box;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    visibility 0s linear 0.18s;
+}
+
+.app__settings-overlay .settings {
+  opacity: 0;
+  transform: scale(0.985) translateY(-5px);
+  transition:
+    opacity 0.18s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.18s cubic-bezier(0.4, 0, 1, 1);
+}
+
+.app__settings-overlay--open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 0s;
+}
+
+.app__settings-overlay--open .settings {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  animation: settings-window-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes settings-window-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app__settings-overlay,
+  .app__settings-overlay .settings,
+  .app__settings-overlay--open .settings {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .app__settings-overlay {
+    padding: 12px;
+  }
+}
+
+.app-boot {
+  position: fixed;
+  inset: 0;
+  background: var(--color-bg);
+}

@@ -1,0 +1,47 @@
+{
+  "name": "my-crabcode-plugin",
+  "version": "0.1.0",
+  "description": "Minimal CrabCode plugin starter. Add only the components you need.",
+  "localizations": {
+    "en": {
+      "displayName": "My CrabCode Plugin",
+      "description": "Minimal CrabCode plugin starter. Add only the components you need."
+    },
+    "ru": {
+      "displayName": "Мой плагин CrabCode",
+      "description": "Минимальный шаблон плагина CrabCode. Добавляйте только нужные компоненты."
+    },
+    "zh": {
+      "displayName": "我的 CrabCode 插件",
+      "description": "最小化的 CrabCode 插件模板。仅添加需要的组件。"
+    },
+    "hi": {
+      "displayName": "मेरा CrabCode प्लगइन",
+      "description": "न्यूनतम CrabCode प्लगइन टेम्पलेट। केवल आवश्यक घटक जोड़ें।"
+    },
+    "es": {
+      "displayName": "Mi plugin de CrabCode",
+      "description": "Plantilla mínima de plugin para CrabCode. Añade solo los componentes necesarios."
+    },
+    "fr": {
+      "displayName": "Mon plugin CrabCode",
+      "description": "Modèle minimal de plugin CrabCode. Ajoutez uniquement les composants nécessaires."
+    },
+    "ar": {
+      "displayName": "إضافة CrabCode الخاصة بي",
+      "description": "قالب مبسط لإضافة CrabCode. أضف المكونات التي تحتاجها فقط."
+    },
+    "bn": {
+      "displayName": "আমার CrabCode প্লাগইন",
+      "description": "ন্যূনতম CrabCode প্লাগইন টেমপ্লেট। শুধু প্রয়োজনীয় কম্পোনেন্ট যোগ করুন।"
+    },
+    "pt": {
+      "displayName": "Meu plugin CrabCode",
+      "description": "Modelo mínimo de plugin CrabCode. Adicione apenas os componentes necessários."
+    },
+    "id": {
+      "displayName": "Plugin CrabCode Saya",
+      "description": "Template plugin CrabCode minimal. Tambahkan hanya komponen yang diperlukan."
+    }
+  }
+}

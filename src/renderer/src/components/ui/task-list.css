@@ -1,0 +1,341 @@
+/* Bordered card so the plan reads as one panel instead of loose lines. */
+.task-list {
+  width: 100%;
+  max-width: 620px;
+  margin: 6px 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-surface-raised) 52%, transparent);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+/* glyph | title | summary | chevron pinned to the right edge */
+.task-list__head {
+  display: grid;
+  width: 100%;
+  min-height: 36px;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.task-list__head:hover {
+  background: color-mix(in srgb, var(--color-surface-raised) 60%, transparent);
+}
+
+.task-list__head:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--color-accent) 38%, transparent);
+  outline-offset: 2px;
+}
+
+.task-list__head-icons {
+  display: inline-flex;
+  align-items: center;
+}
+
+.task-list__head-check {
+  color: var(--color-success, #72bc8f);
+}
+
+.task-list__head-list {
+  color: var(--color-text-muted);
+}
+
+/* Dashed ring with a conic progress fill while the plan is running. */
+.task-list__head-pie {
+  --task-list-progress: 0%;
+
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: conic-gradient(
+    color-mix(in srgb, var(--color-text-secondary) 88%, transparent)
+      var(--task-list-progress),
+    transparent 0
+  );
+  color: color-mix(in srgb, var(--color-text-muted) 82%, transparent);
+}
+
+.task-list__head-pie::after {
+  position: absolute;
+  inset: 2.5px;
+  border-radius: inherit;
+  background: var(--color-bg);
+  content: "";
+}
+
+.task-list__head-pie-ring {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: task-list-ring-spin 9s linear infinite;
+}
+
+/* Sits at the right edge and points down while the list is open. */
+.task-list__chevron {
+  justify-self: end;
+  color: var(--color-text-muted);
+  transform: rotate(0deg);
+  transition: transform 180ms var(--ease-out);
+}
+
+.task-list__chevron--collapsed {
+  transform: rotate(180deg);
+}
+
+.task-list__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-list__summary {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.task-list__summary-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Middle dot between states, as in "1 in progress · 3 pending". */
+.task-list__summary-part + .task-list__summary-part::before {
+  margin-right: 3px;
+  color: color-mix(in srgb, var(--color-text-muted) 70%, transparent);
+  content: "·";
+}
+
+.task-list__count {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.task-list__roll-digit {
+  position: relative;
+  display: inline-block;
+  width: 0.68em;
+  height: 1em;
+  overflow: hidden;
+  text-align: center;
+}
+
+.task-list__roll-inner {
+  display: grid;
+  grid-template-rows: 1em 1em;
+  transform: translateY(0);
+  transition: transform 360ms var(--ease-out);
+}
+
+.task-list__roll-inner--up {
+  transform: translateY(-1em);
+}
+
+.task-list__collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 260ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+}
+
+.task-list__collapsible--collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.task-list__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.task-list__items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0 12px 8px 11px;
+  list-style: none;
+}
+
+.task-list__item {
+  display: grid;
+  min-width: 0;
+  min-height: 24px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 2px 0;
+  color: var(--color-text-muted);
+  animation: task-list-item-in 180ms var(--ease-out) both;
+  animation-delay: calc(var(--task-list-index, 0) * 24ms);
+}
+
+/* Stacked glyphs: only the active one is visible, so states cross-fade. */
+.task-list__item-icon {
+  position: relative;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.task-list__icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: color-mix(in srgb, var(--color-text-muted) 86%, transparent);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.94);
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+.task-list__icon--on {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.task-list__icon--strong {
+  color: var(--color-text-secondary);
+}
+
+/* The arc spins, not the wrapper, which keeps the centering transform intact. */
+.task-list__spinner {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: task-list-ring-spin 900ms linear infinite;
+}
+
+.task-list__item--completed .task-list__icon--on {
+  color: var(--color-success, #72bc8f);
+}
+
+.task-list__label {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+
+  /*
+   * The strike is declared on every label but painted transparent, so
+   * completing an item only animates text-decoration-color. Using the real
+   * text-decoration rather than an absolutely positioned pseudo-element keeps
+   * the line correct on labels that wrap onto several lines.
+   */
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: transparent;
+  transition:
+    color 240ms var(--ease-out),
+    text-decoration-color 240ms var(--ease-out);
+}
+
+.task-list__item--in_progress .task-list__label {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-text-muted) 0%,
+    var(--color-text-secondary) 48%,
+    var(--color-text-muted) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 240% 100%;
+  background-clip: text;
+  color: transparent;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: task-list-shimmer 2s linear infinite;
+}
+
+.task-list__item--completed .task-list__label {
+  color: color-mix(in srgb, var(--color-text-muted) 78%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--color-text-muted) 66%, transparent);
+}
+
+@keyframes task-list-shimmer {
+  from {
+    background-position: 100% center;
+  }
+
+  to {
+    background-position: 0% center;
+  }
+}
+
+@keyframes task-list-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes task-list-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-list__chevron,
+  .task-list__roll-inner,
+  .task-list__collapsible,
+  .task-list__icon,
+  .task-list__label {
+    transition: none;
+  }
+
+  .task-list__item,
+  .task-list__spinner,
+  .task-list__head-pie-ring,
+  .task-list__item--in_progress .task-list__label {
+    animation: none;
+  }
+
+  .task-list__item--in_progress .task-list__label {
+    color: var(--color-text-secondary);
+    -webkit-text-fill-color: var(--color-text-secondary);
+  }
+}

@@ -1,0 +1,189 @@
+.trr-root {
+  width: 100%;
+  max-width: 620px;
+  margin: 3px 0 8px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.trr-header {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 0 5px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.trr-header.trr-clickable {
+  cursor: pointer;
+}
+
+.trr-header:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--color-accent) 38%, transparent);
+  outline-offset: 2px;
+}
+
+.trr-label {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.trr-verb {
+  color: color-mix(in srgb, var(--color-text-secondary) 92%, var(--color-text));
+  font-weight: 500;
+}
+
+.trr-shimmer {
+  display: inline-block;
+  background-image: linear-gradient(
+    90deg,
+    var(--color-text-muted) 0%,
+    var(--color-text-muted) 40%,
+    var(--color-text-secondary) 50%,
+    var(--color-text-muted) 60%,
+    var(--color-text-muted) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 250% 100%;
+  background-clip: text;
+  color: transparent;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: tr-shine 2s linear infinite;
+}
+
+.trr-chevron {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  transform: rotate(0deg);
+  transition: transform 180ms var(--ease-out);
+}
+
+.trr-header.trr-expanded .trr-chevron {
+  transform: rotate(180deg);
+}
+
+.trr-collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 260ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+}
+
+.trr-collapsible.trr-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.trr-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/*
+ * The viewport is sized by its own text: it grows with the reasoning up to
+ * 180px and then scrolls, with the newest line pinned into view while the model
+ * is still thinking. No JS measurement is involved, so the text can never end
+ * up clipped out of sight.
+ */
+.trr-viewport {
+  max-height: 180px;
+  overflow-y: auto;
+  border-radius: var(--radius-sm);
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.trr-viewport::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.trr-stream {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: 3px;
+  padding: 2px 8px 4px 13px;
+  border-left: 1px solid color-mix(in srgb, var(--color-border-strong) 62%, transparent);
+  animation: tr-block-in 220ms var(--ease-out) both;
+}
+
+.trr-sentence {
+  margin: 0;
+  color: color-mix(in srgb, var(--color-text-secondary) 76%, var(--color-text-muted));
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  animation: tr-sentence-in 220ms var(--ease-out) both;
+}
+
+.trr-sentence.trr-pending {
+  color: var(--color-text-muted);
+}
+
+@keyframes tr-block-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tr-sentence-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tr-shine {
+  0%,
+  18% {
+    background-position: 100% 0;
+  }
+
+  82%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trr-shimmer,
+  .trr-sentence,
+  .trr-stream {
+    animation: none;
+  }
+
+  .trr-shimmer {
+    color: var(--color-text-muted);
+    -webkit-text-fill-color: var(--color-text-muted);
+  }
+
+  .trr-chevron,
+  .trr-collapsible {
+    transition: none;
+  }
+}

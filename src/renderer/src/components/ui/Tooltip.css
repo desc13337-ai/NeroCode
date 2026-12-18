@@ -1,0 +1,80 @@
+.tip {
+  position: fixed;
+  z-index: var(--z-modal);
+  max-width: min(220px, calc(100vw - 12px));
+  min-height: 18px;
+  padding: 2px 6px;
+  transform: translate(-50%, -100%);
+  background: #19191a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.34);
+  color: #e4e4e7;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-align: left;
+  pointer-events: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  animation: tip-in 80ms ease-out 110ms both;
+}
+
+:root[data-theme="light"] .tip {
+  background: #f7f7f8;
+  border-color: #d7d7da;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  color: #27272a;
+}
+
+.tip--below {
+  transform: translate(-50%, 0);
+}
+
+.tip__label {
+  min-width: 0;
+  display: inline;
+  color: inherit;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.tip__shortcut {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 400;
+  white-space: nowrap;
+  color: #8b8b93;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+:root[data-theme="light"] .tip__shortcut {
+  color: #71717a;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    animation: none;
+  }
+}

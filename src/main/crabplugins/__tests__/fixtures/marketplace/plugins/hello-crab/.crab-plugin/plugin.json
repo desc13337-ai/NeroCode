@@ -1,0 +1,17 @@
+{
+  "name": "hello-crab",
+  "displayName": "Hello Crab",
+  "version": "1.0.0",
+  "description": "Reference plugin that exercises every component type supported by the engine",
+  "author": { "name": "CrabCode" },
+  "license": "MIT",
+  "keywords": ["example", "reference"],
+  "outputStyles": ["./output-styles"],
+  "userConfig": {
+    "greeting": {
+      "type": "string",
+      "description": "Word used when the plugin greets you",
+      "default": "Hello"
+    }
+  }
+}

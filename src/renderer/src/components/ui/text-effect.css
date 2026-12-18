@@ -1,0 +1,115 @@
+.text-effect {
+  white-space: pre-wrap;
+}
+
+.text-effect__settled {
+  white-space: inherit;
+}
+
+.text-effect__segment {
+  display: inline-block;
+  white-space: pre;
+  animation-duration: var(--text-effect-duration, 55ms);
+  animation-delay: var(--text-effect-delay, 0ms);
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, filter, transform;
+}
+
+.text-effect__segment--line {
+  display: block;
+}
+
+.text-effect__segment--fade {
+  animation-name: text-effect-fade;
+}
+
+.text-effect__segment--blur {
+  animation-name: text-effect-blur;
+}
+
+.text-effect__segment--slide {
+  animation-name: text-effect-slide;
+}
+
+.text-effect__segment--scale {
+  animation-name: text-effect-scale;
+}
+
+.text-effect__segment--shake {
+  animation-name: text-effect-shake;
+}
+
+@keyframes text-effect-fade {
+  from {
+    opacity: 0.16;
+    filter: blur(0.7px);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes text-effect-blur {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes text-effect-slide {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes text-effect-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes text-effect-shake {
+  0% {
+    opacity: 0;
+    transform: translateX(-2px);
+  }
+
+  55% {
+    opacity: 1;
+    transform: translateX(1px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-effect__segment {
+    animation: none;
+    filter: none;
+    transform: none;
+    will-change: auto;
+  }
+}

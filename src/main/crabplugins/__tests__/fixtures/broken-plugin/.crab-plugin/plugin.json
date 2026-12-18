@@ -1,0 +1,5 @@
+{
+  "name": "Broken Plugin",
+  "version": "not-a-version",
+  "commands": ["/etc"]
+}

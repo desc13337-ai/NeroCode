@@ -1,0 +1,310 @@
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+
+  background: #0d0d0d;
+  
+
+   
+  -webkit-app-region: drag;
+}
+
+
+
+
+@property --gb-pos-x {
+  syntax: "<percentage>";
+  initial-value: 11.14%;
+  inherits: false;
+}
+
+@property --gb-pos-y {
+  syntax: "<percentage>";
+  initial-value: 140%;
+  inherits: false;
+}
+
+@property --gb-spread-x {
+  syntax: "<percentage>";
+  initial-value: 150%;
+  inherits: false;
+}
+
+@property --gb-spread-y {
+  syntax: "<percentage>";
+  initial-value: 180.06%;
+  inherits: false;
+}
+
+
+
+@property --gb-color-1 {
+  syntax: "<color>";
+  initial-value: #08090a;
+  inherits: false;
+}
+
+@property --gb-color-2 {
+  syntax: "<color>";
+  initial-value: #15171a;
+  inherits: false;
+}
+
+@property --gb-color-3 {
+  syntax: "<color>";
+  initial-value: #292c31;
+  inherits: false;
+}
+
+@property --gb-color-4 {
+  syntax: "<color>";
+  initial-value: #1b1d21;
+  inherits: false;
+}
+
+@property --gb-color-5 {
+  syntax: "<color>";
+  initial-value: #000000;
+  inherits: false;
+}
+
+@property --gb-stop-1 {
+  syntax: "<percentage>";
+  initial-value: 37.35%;
+  inherits: false;
+}
+
+@property --gb-stop-2 {
+  syntax: "<percentage>";
+  initial-value: 61.36%;
+  inherits: false;
+}
+
+@property --gb-stop-3 {
+  syntax: "<percentage>";
+  initial-value: 78.42%;
+  inherits: false;
+}
+
+@property --gb-stop-4 {
+  syntax: "<percentage>";
+  initial-value: 89.52%;
+  inherits: false;
+}
+
+@property --gb-stop-5 {
+  syntax: "<percentage>";
+  initial-value: 100%;
+  inherits: false;
+}
+
+.welcome--closing {
+  animation: welcome-out 260ms var(--ease-out) both;
+}
+
+.welcome__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.welcome__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #ece4d4;
+  animation: welcome-emerge 900ms 220ms var(--ease-out) both;
+}
+
+.welcome__start {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-5);
+  min-width: 176px;
+  padding: 8px 40px;
+  border: 0;
+  border-radius: 10px;
+  appearance: none;
+  background: radial-gradient(
+    var(--gb-spread-x) var(--gb-spread-y) at var(--gb-pos-x) var(--gb-pos-y),
+    var(--gb-color-1) var(--gb-stop-1),
+    var(--gb-color-2) var(--gb-stop-2),
+    var(--gb-color-3) var(--gb-stop-3),
+    var(--gb-color-4) var(--gb-stop-4),
+    var(--gb-color-5) var(--gb-stop-5)
+  );
+   
+  box-shadow:
+    inset 0 0 18px 6px rgba(0, 0, 0, 0.42),
+    inset 0 0 3px 1px rgba(0, 0, 0, 0.3);
+  color: #ece4d4;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  animation: welcome-emerge 900ms 400ms var(--ease-out) both;
+  transition:
+    --gb-pos-x 0.5s,
+    --gb-pos-y 0.5s,
+    --gb-spread-x 0.5s,
+    --gb-spread-y 0.5s,
+    --gb-color-1 0.5s,
+    --gb-color-2 0.5s,
+    --gb-color-3 0.5s,
+    --gb-color-4 0.5s,
+    --gb-color-5 0.5s,
+    --gb-stop-1 0.5s,
+    --gb-stop-2 0.5s,
+    --gb-stop-3 0.5s,
+    --gb-stop-4 0.5s,
+    --gb-stop-5 0.5s;
+}
+
+.welcome__start:hover {
+  --gb-pos-x: 0%;
+  --gb-pos-y: 95.51%;
+  --gb-spread-x: 110.24%;
+  --gb-spread-y: 110.2%;
+  --gb-color-1: #090a0b;
+  --gb-color-2: #383b41;
+  --gb-color-3: #292c31;
+  --gb-color-4: #15171a;
+  --gb-color-5: #030304;
+  --gb-stop-1: 0%;
+  --gb-stop-2: 10%;
+  --gb-stop-3: 35.44%;
+  --gb-stop-4: 71.34%;
+  --gb-stop-5: 90.76%;
+}
+
+.welcome__start:active {
+  transform: translateY(1px);
+}
+
+.welcome__start:focus,
+.welcome__start:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.welcome__hint {
+  -webkit-app-region: no-drag;
+  margin-top: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  animation: welcome-emerge 900ms 560ms var(--ease-out) both;
+}
+
+.welcome__hint:hover {
+  color: var(--color-text-secondary);
+}
+
+ 
+.welcome__winbtns {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  height: 34px;
+  gap: 0;
+  -webkit-app-region: no-drag;
+}
+
+.welcome__win-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #8c8c8c;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.welcome__win-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.welcome__win-btn--close:hover {
+  background: #e81123;
+  color: #fff;
+}
+
+.welcome__win-btn:active {
+  background: rgba(255, 255, 255, 0.16);
+  transform: none;
+}
+
+.welcome__win-btn--close:active {
+  background: #c50f1f;
+  color: #fff;
+}
+
+.welcome__win-btn:focus,
+.welcome__win-btn:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+@keyframes welcome-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+
+
+@keyframes welcome-emerge {
+  from {
+    opacity: 0;
+    filter: brightness(0.25);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    filter: brightness(1);
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome,
+  .welcome--closing,
+  .welcome__title,
+  .welcome__start,
+  .welcome__hint {
+    animation: none;
+  }
+}

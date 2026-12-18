@@ -1,0 +1,9 @@
+.special-text {
+  display: inline-flex;
+  
+
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: pre;
+}

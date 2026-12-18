@@ -1,0 +1,22 @@
+{
+  "name": "crab-examples",
+  "owner": {
+    "name": "CrabCode",
+    "email": "plugins@crabcode.dev"
+  },
+  "metadata": {
+    "description": "Example marketplace bundled with CrabCode",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "hello-crab",
+      "source": "./plugins/hello-crab",
+      "description": "Reference plugin: commands, skills, agents, hooks, MCP and an output style",
+      "version": "1.0.0",
+      "author": { "name": "CrabCode" },
+      "category": "examples",
+      "keywords": ["example", "reference", "git"]
+    }
+  ]
+}

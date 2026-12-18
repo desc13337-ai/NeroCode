@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #181818;
+      }
+
+      #crabcode-boot {
+        position: fixed;
+        z-index: 2147483647;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #181818;
+        color: rgba(255, 255, 255, 0.72);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        pointer-events: none;
+        transition: opacity 160ms ease-out;
+      }
+
+      #crabcode-boot.crabcode-boot--hidden {
+        opacity: 0;
+      }
+
+      .crabcode-boot__content {
+        display: grid;
+        width: min(220px, calc(100vw - 48px));
+        justify-items: center;
+        gap: 12px;
+      }
+
+      .crabcode-boot__brand {
+        color: rgba(255, 255, 255, 0.88);
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .crabcode-boot__track {
+        width: 112px;
+        height: 2px;
+        overflow: hidden;
+        border-radius: 2px;
+        background-color: rgba(255, 255, 255, 0.1);
+        background-image: linear-gradient(
+          90deg,
+          transparent 26%,
+          rgba(255, 255, 255, 0.72) 46%,
+          rgba(255, 255, 255, 0.72) 54%,
+          transparent 74%
+        );
+        background-repeat: no-repeat;
+        background-position: 130% 0;
+        background-size: 220% 100%;
+        animation: crabcode-boot-progress 1.05s ease-in-out infinite;
+      }
+
+      .crabcode-boot__label {
+        color: rgba(255, 255, 255, 0.42);
+        font-size: 12px;
+      }
+
+      html[data-theme="light"] body,
+      html[data-theme="light"] #crabcode-boot {
+        background: #f7f7f6;
+      }
+
+      html[data-theme="light"] #crabcode-boot {
+        color: rgba(0, 0, 0, 0.64);
+      }
+
+      html[data-theme="light"] .crabcode-boot__brand {
+        color: rgba(0, 0, 0, 0.82);
+      }
+
+      html[data-theme="light"] .crabcode-boot__track {
+        background-color: rgba(0, 0, 0, 0.1);
+        background-image: linear-gradient(
+          90deg,
+          transparent 26%,
+          rgba(0, 0, 0, 0.58) 46%,
+          rgba(0, 0, 0, 0.58) 54%,
+          transparent 74%
+        );
+      }
+
+      html[data-theme="light"] .crabcode-boot__label {
+        color: rgba(0, 0, 0, 0.42);
+      }
+
+      @keyframes crabcode-boot-progress {
+        0% {
+          background-position: 130% 0;
+        }
+        100% {
+          background-position: -130% 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #crabcode-boot {
+          transition: none;
+        }
+
+        .crabcode-boot__track {
+          animation: none;
+          background-position: center;
+          background-size: 100% 100%;
+        }
+      }
+    </style>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://api.fontshare.com https://fonts.cdnfonts.com; img-src 'self' data: https://avatars.githubusercontent.com https://*.githubusercontent.com; media-src 'self' data: blob:; font-src 'self' data: https://cdn.fontshare.com https://fonts.cdnfonts.com; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* https:;"
+    />
+    <title>NeroCode</title>
+    <link rel="icon" type="image/png" href="./icon.png" />
+  </head>
+  <body>
+    <div
+      id="crabcode-boot"
+      role="status"
+      aria-live="polite"
+      aria-label="NeroCode is starting"
+    >
+      <div class="crabcode-boot__content">
+        <div class="crabcode-boot__brand">NeroCode</div>
+        <div class="crabcode-boot__track" aria-hidden="true"></div>
+        <div class="crabcode-boot__label">Starting…</div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

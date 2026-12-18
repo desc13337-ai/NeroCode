@@ -1,0 +1,585 @@
+:root:not([data-theme="light"]) .app--agent {
+  --agent-shell-bg: #0d0d0d;
+  --agent-chat-bg: #141414;
+  --color-bg: #141414;
+  --color-chrome: #141414;
+  --color-surface: #1b1b1b;
+  --color-surface-raised: #303030;
+  --color-text: #f6f6f6;
+  --color-text-secondary: #bcbcbc;
+  --color-border: #2d2d2d;
+}
+.app--agent {
+  font:
+    14px "Segoe UI",
+    sans-serif;
+}
+.app--agent .titlebar {
+  height: 41px;
+  min-height: 41px;
+}
+.app--agent .titlebar__control {
+  width: 46px;
+}
+.app--agent .titlebar__agent-btn,
+.app--agent .titlebar__nav [aria-label="Search"] {
+  display: none;
+}
+.app--agent .app__rightside {
+  padding: 0 6px 6px 0;
+}
+.app--agent .app__agent-center,
+.app--agent .dock section {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.app--agent .app__agent-chat > .chat {
+  padding-top: 0;
+  background: var(--agent-chat-bg);
+}
+.app--agent .sessions {
+  padding: 6px 6px 0;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+}
+.app--agent .sessions__home-nav {
+  gap: 2px;
+  padding: 0;
+}
+.app--agent .sessions__home-action,
+.repo > button,
+.app--agent .session {
+  height: 26px;
+  min-height: 26px;
+  border-radius: 8px;
+  padding: 0 9px;
+  gap: 7px;
+  color: var(--color-text);
+  font:
+    14px "Segoe UI",
+    sans-serif;
+}
+.app--agent .sessions__home-action-label,
+.app--agent .sessions__section-title,
+.app--agent .session__title {
+  font: inherit;
+}
+.app--agent .sessions__home-action-icon {
+  width: 18px;
+  color: inherit;
+}
+.app--agent .sessions__section-head {
+  padding: 0 7px;
+  margin: 17px 0 2px;
+  font:
+    13px "Segoe UI",
+    sans-serif;
+  color: var(--color-text-secondary);
+}
+.app--agent .sessions__sort-wrap,
+.repo .session__icon {
+  display: none;
+}
+.app--agent .sessions__body {
+  padding: 0;
+}
+.repo > button,
+.addFolder {
+  background: none;
+  border: 0;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: inherit;
+}
+.repo > button {
+  width: 100%;
+  margin-top: 5px;
+}
+.repo .session {
+  padding-left: 33px;
+  color: var(--color-text-secondary);
+}
+.repo > button:hover,
+.app--agent.plugins .sessions__home-action:nth-child(2),
+.app--agent.projects .sessions__home-action:nth-child(3) {
+  background: #8883;
+}
+.app--agent .addFolder {
+  width: 26px;
+  height: 26px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 6px;
+}
+.addFolder svg { flex: none; }
+.addFolder:hover { background: #8882; color: var(--color-text); }
+.app--agent .modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  gap: 2px;
+  margin: 9px 6px 6px;
+  padding: 3px;
+  background: #121212;
+  border-radius: 13px;
+}
+.app--agent .modes button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #bcbcbc;
+  cursor: pointer;
+  font: 14px "Segoe UI", sans-serif;
+  transition: background-color 140ms, color 140ms;
+}
+.app--agent .modes button:hover { color: #fff; }
+.app--agent .modes button[aria-pressed="true"] {
+  color: #fafafa;
+  font-weight: 600;
+  background: #333;
+  box-shadow: inset 0 1px #ffffff10, 0 1px 3px #0003;
+}
+[data-theme="light"] .app--agent .modes { background: #ececec; }
+[data-theme="light"] .app--agent .modes button { color: #444; }
+[data-theme="light"] .app--agent .modes button[aria-pressed="true"] { background: white; color: #111; }
+.app--agent:is(.plugins, .projects) .modes {
+  display: none;
+}
+.app--agent:is(.plugins, .projects) .titlebar__agent-sidebar-btn:hover {
+  opacity: 1;
+}
+.dismiss {
+  position: fixed;
+  inset: 40px 0 0;
+  z-index: 90;
+}
+.app--agent .tools {
+  position: fixed;
+  top: 38px;
+  right: 135px;
+  z-index: 91;
+  display: grid;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 10px 35px #0006;
+}
+.tools button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  min-width: 145px;
+}
+.app--agent .gallery {
+  padding: 30px 32px;
+}
+.gallery i {
+  width: 160px;
+  height: 160px;
+  border-radius: 40px;
+}
+.gallery i:before {
+  inset: 18px 32px;
+}
+.app__agent-chat > .plugins-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  z-index: 8;
+  background: var(--agent-chat-bg);
+  backdrop-filter: none;
+}
+.app__agent-chat .plugins-manager-modal {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--agent-chat-bg);
+  box-shadow: none;
+  padding: 0;
+}
+.app__agent-chat .plugins-manager-header {
+  padding: 30px 32px;
+  border: 0;
+}
+.plugins-manager-header .plugins-modal-title {
+  font:
+    600 25px "Segoe UI",
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.app__agent-chat .plugins-manager-header .plugins-modal-close {
+  display: none;
+}
+.app__agent-chat .plugins-pill-btn {
+  background: white;
+  color: #111;
+  border-radius: 9px;
+  height: 32px;
+  font:
+    15px "Segoe UI",
+    sans-serif;
+}
+.app__agent-chat .plugins-empty-hero {
+  margin: 0;
+  padding: 50px 0 0;
+  height: auto;
+  min-height: 0;
+  gap: 15px;
+}
+.plugins-empty-hero .plugins-shared-plugin-icon svg {
+  width: 56px;
+  height: 56px;
+  stroke-width: 1.9;
+}
+.app__agent-chat .plugins-empty-hero h3 {
+  font:
+    600 15px "Segoe UI",
+    sans-serif;
+  margin: 8px 0 0;
+}
+.app__agent-chat .plugins-empty-hero p {
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  margin: 0;
+}
+.app__agent-chat .plugins-browse-btn {
+  font:
+    15px "Segoe UI",
+    sans-serif;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #8882;
+}
+.app .settings {
+  width: 880px;
+  border-radius: 22px;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+}
+.app .settings__window-header {
+  height: 50px;
+  padding: 10px 20px;
+}
+.app .settings__sidebar {
+  width: 216px;
+  padding: 10px;
+}
+.app .settings__nav-item {
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  min-height: 26px;
+  border-radius: 8px;
+}
+.app .settings__nav-item svg {
+  display: none;
+}
+.app .settings__main {
+  background: var(--color-bg);
+  border-radius: 15px;
+  margin: 0 10px 10px 0;
+  padding: 26px;
+}
+.settings__main:has(.profile .picker) .settings__main-content {
+  height: 100%;
+  padding: 0;
+}
+div.profile {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.profile h2 {
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+.profile p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.profile .picker {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.profile .parade {
+  flex: 1;
+  min-height: 155px;
+  height: auto;
+  mask-image: linear-gradient(90deg, transparent, black 10% 90%, transparent);
+}
+.profile .parade button {
+  width: 30%;
+  font-size: 102px;
+}
+.profile .choices {
+  column-gap: 15px;
+}
+.profile .choices button {
+  height: 46px;
+  font-weight: 600;
+  box-shadow:
+    inset 0 2px 6px #ffffff20,
+    inset 0 -2px 7px #ffffff0f;
+}
+.pitch {
+  position: absolute;
+  inset: 0;
+  background: #090909;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 24px;
+}
+.pitch > div {
+  width: min(760px, 94%);
+  aspect-ratio: 16/9;
+  max-height: 58%;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 0%, #1d1d1d, #0f0f0f 82%);
+}
+.pitch h2 {
+  font:
+    600 27px "Segoe UI",
+    sans-serif;
+  letter-spacing: -0.035em;
+  margin: 26px 0 10px;
+}
+.pitch p {
+  margin: 0 0 22px;
+  max-width: 510px;
+  color: #bbb;
+  font:
+    14px/21px "Segoe UI",
+    sans-serif;
+}
+.pitch button {
+  border: 0;
+  border-radius: 9px;
+  background: white;
+  color: #111;
+  font: 15px "Segoe UI";
+  padding: 5px 18px;
+  cursor: pointer;
+}
+.app--agent .ns--agent .ns__box {
+  border-radius: 27px;
+  padding: 12px 50px;
+  min-height: 54px;
+  justify-content: center;
+  background: #8882;
+  border: 1px solid #8883;
+  margin-bottom: 32px;
+}
+.app--agent .ns--agent .ns__row {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: calc(100% + 10px);
+}
+.app--agent .ns--agent .ns__attach-wrap,
+.app--agent .ns--agent .ns__send {
+  position: absolute;
+  bottom: calc(100% + 20px);
+  left: 6px;
+}
+.app--agent .ns--agent .ns__send {
+  left: auto;
+  right: 3px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.app--agent .ns--agent :is(.ns__input, .ns__highlight) {
+  min-height: 24px;
+  font:
+    15px/22px "Segoe UI",
+    sans-serif;
+  padding: 1px 0;
+}
+.app--agent .ns__agent-underbar {
+  margin-top: -40px;
+  pointer-events: none;
+  padding-left: 100px;
+}
+.app--agent .ns__agent-underbar > * {
+  pointer-events: auto;
+}
+.app--agent .ns--agent .ns__spacer {
+  order: -1;
+}
+.app--agent .ns--agent .ns__mode-wrap {
+  order: -2;
+}
+.app--agent .ns--agent .ns__row {
+  padding-right: 26px;
+}
+@media (max-width: 1100px) {
+  .app--agent .ns__agent-underbar {
+    margin-top: 0;
+    padding-left: 6px;
+  }
+}
+.team {
+  padding: 0 12px;
+  color: var(--color-text-secondary);
+}
+.team button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 28px;
+  border: none;
+  background: none;
+  border-radius: 7px;
+  color: inherit;
+  cursor: pointer;
+  font: 14px "Segoe UI";
+  overflow: hidden;
+  white-space: nowrap;
+}
+.team button:hover {
+  background: #8882;
+  color: var(--color-text);
+}
+.team small {
+  display: block;
+  font-size: 13px;
+  margin: 21px 0 8px;
+}
+.cowork .pitch > div {
+  max-height: 60%;
+}
+.pitch p {
+  max-width: 470px;
+}
+.app__agent-chat .plugins-manager-modal .plugins-empty-hero {
+  justify-content: flex-start;
+  padding-top: clamp(35px, 10vh, 110px);
+  color: var(--color-text-secondary);
+}
+.app__agent-chat .plugins-empty-hero h3 {
+  color: var(--color-text);
+}
+.app__agent-chat .plugins-empty-hero .plugins-shared-plugin-icon {
+  color: #aaa;
+}
+.app .settings__nav-group:first-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.profile .parade button:nth-child(3) {
+  transform: none;
+}
+.profile .parade button {
+  font-size: 104px;
+}
+.profile .choices button[aria-pressed="true"] {
+  background: #ffffff06;
+  border-color: #ffffff30;
+}
+.face.f3 {
+  clip-path: polygon(
+    50% 0,
+    58% 3%,
+    65% 13%,
+    73% 17%,
+    89% 19%,
+    95% 24%,
+    96% 32%,
+    91% 46%,
+    91% 55%,
+    97% 68%,
+    96% 76%,
+    90% 82%,
+    74% 84%,
+    66% 88%,
+    58% 98%,
+    50% 100%,
+    42% 98%,
+    34% 88%,
+    26% 84%,
+    10% 82%,
+    4% 76%,
+    3% 68%,
+    9% 55%,
+    9% 46%,
+    4% 32%,
+    5% 24%,
+    11% 19%,
+    27% 17%,
+    35% 13%,
+    42% 3%
+  );
+}
+.dock .filePane {
+  position: relative;
+  padding-top: 34px;
+}
+.dock .filePane > header:first-child {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  padding: 0 7px 0 11px;
+  font: 13px "Segoe UI";
+  color: var(--color-text-secondary);
+}
+.filePane header button {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  width: 30px;
+  height: 26px;
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 19px;
+  border-radius: 6px;
+}
+.filePane header button:first-child {
+  margin-left: auto;
+}
+.filePane header button:hover {
+  background: #8883;
+}
+.filePane > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.filePane .tree {
+  width: 27%;
+}
+.app--agent .ns__agent-underbar > :first-child {
+  max-width: 42%;
+}
+@container (max-width:500px) {
+  .app--agent .ns__agent-underbar {
+    margin-top: 0;
+    padding-left: 6px;
+  }
+}
+.app--agent .chat__composer-wrap {
+  container-type: inline-size;
+}

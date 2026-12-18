@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CRAB_PLUGIN_ROOT/bin/format-changed\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"systemMessage\":\"hello-crab is active\"}'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+#!/bin/sh
+
+
+set -eu
+payload=$(cat)
+printf '%s\n' "$payload" >/dev/null
+exit 0

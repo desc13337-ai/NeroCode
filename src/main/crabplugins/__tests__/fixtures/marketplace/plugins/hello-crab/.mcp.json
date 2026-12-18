@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "crab-notes": {
+      "command": "node",
+      "args": ["${CRAB_PLUGIN_ROOT}/mcp/notes-server.js"],
+      "env": {
+        "NOTES_DIR": "${CRAB_PLUGIN_ROOT}/notes"
+      }
+    }
+  }
+}

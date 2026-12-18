@@ -1,0 +1,134 @@
+{
+  "name": "nerocode",
+  "version": "0.3.4",
+  "description": "NeroCode — an Electron + React AI development environment.",
+  "main": "./out/main/index.js",
+  "author": "NeroCode contributors and CrabCode",
+  "license": "MIT",
+  "build": {
+    "appId": "com.nerocode.app",
+    "productName": "NeroCode",
+    "directories": {
+      "buildResources": "build"
+    },
+    "npmRebuild": false,
+    "files": [
+      "out/**/*",
+      "resources/**/*"
+    ],
+    "asarUnpack": [
+      "**/node_modules/@lydell/node-pty/**",
+      "**/node_modules/@lydell/node-pty-*/**"
+    ],
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": "resources"
+      }
+    ],
+    "afterSign": "scripts/afterSign.js",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "NeroCode_setup_x64.${ext}"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "gatekeeperAssess": false,
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "NeroCode-arm64-mac.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development",
+      "synopsis": "AI development environment",
+      "description": "NeroCode — an Electron + React AI development environment.",
+      "maintainer": "NeroCode",
+      "executableName": "crabcode",
+      "desktop": {
+        "entry": {
+          "Name": "NeroCode",
+          "Comment": "AI development environment",
+          "Categories": "Development;IDE;TextEditor;",
+          "StartupWMClass": "NeroCode"
+        }
+      }
+    },
+    "appImage": {
+      "artifactName": "NeroCode.${ext}"
+    },
+    "deb": {
+      "artifactName": "NeroCode_amd64.${ext}"
+    }
+  },
+  "scripts": {
+    "clean:generated": "node -e \"require('fs').rmSync('src/shared/contextUsage.js',{force:true})\"",
+    "dev": "npm run clean:generated && node -e \"require('fs').rmSync('node_modules/.vite',{recursive:true,force:true})\" && electron-vite dev",
+    "build": "npm run clean:generated && electron-vite build",
+    "start": "electron-vite preview",
+    "package": "npm run build && electron-builder --publish never",
+    "package:linux": "npm run build && electron-builder --linux AppImage deb --x64 --publish never",
+    "package:win": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "package:mac": "npm run build && electron-builder --mac dmg zip --arm64 --publish never",
+    "typecheck:plugins": "tsc --noEmit -p tsconfig.crabplugins.json",
+    "build:plugins-test": "node scripts/prepare-plugin-test-fixtures.js && tsc -p tsconfig.crabplugins.json",
+    "test:plugins": "npm run build:plugins-test && node scripts/run-plugin-tests.js",
+    "typecheck": "npm run clean:generated && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "ci:check": "npm run typecheck && npm run test:plugins && npm run test:icons && npm run test:plugin-ui && npm run test:agent-ui && npm run test:window-lifecycle && npm run test:release-config && npm run test:plugin-template && npm run test:docs && npm run test:no-store && npm run build",
+    "test:icons": "node scripts/check-icons.js",
+    "test:plugin-ui": "node scripts/check-plugin-ui.js",
+    "test:agent-ui": "node scripts/check-agent-activity-ui.js",
+    "test:window-lifecycle": "node scripts/check-window-lifecycle.js",
+    "test:release-config": "node scripts/check-release-config.js",
+    "test:plugin-template": "node scripts/check-plugin-template.js",
+    "test:docs": "node scripts/check-readme-only.js",
+    "test:no-store": "node scripts/check-no-store.js"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.2.8",
+    "@lottiefiles/dotlottie-react": "^0.13.5",
+    "electron-updater": "^6.3.9",
+    "@lydell/node-pty": "^1.2.0-beta.12",
+    "@monaco-editor/react": "^4.6.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron-store": "^8.2.0",
+    "iconv-lite": "^0.6.3",
+    "monaco-editor": "^0.52.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "ssh2": "^1.16.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/ssh2": "^1.15.5",
+    "@types/three": "^0.170.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11"
+  }
+}
