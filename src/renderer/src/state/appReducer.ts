@@ -12,7 +12,9 @@ import { createId } from "../domain/ids";
 import { translate } from "../i18n";
 import type { ContextUsageSnapshot } from "../../../shared/contextUsage.ts";
 
+export const ARCHIVE_TTL = 14 * 86400000;
 export interface AppState {
+  archived?: Record<ID, Conversation & {archivedAt:number}>;
   repositories: Repository[];
   conversations: Record<ID, Conversation>;
   activeRepositoryId: ID | null;
@@ -26,6 +28,8 @@ export type Action =
   | { type: "SYNC_EXTERNAL_STATE"; payload: AppState }
   | { type: "CREATE_CONVERSATION"; repositoryId: ID | null }
   | { type: "ADD_CONVERSATION"; conversation: Conversation }
+  | {type:"RESTORE_CHAT";id:ID}
+  | {type:"PURGE_CHAT";id:ID}
   | { type: "CLOSE_CHAT"; id: ID; next: ID | null }
   | { type:"CHAT_TOOLS"; id: ID; tools:NonNullable<Conversation["chatTools"]> }
   | { type: "SELECT_CONVERSATION"; id: ID }
@@ -40,6 +44,7 @@ export type Action =
   | { type: "TOGGLE_PIN_PROJECT"; id: ID }
   | {
       type: "ADD_MESSAGE";
+      replaceFrom?: ID;
       conversationId: ID;
       messageId: ID;
       role: "user" | "assistant";
@@ -194,19 +199,24 @@ export function appReducer(state: AppState, action: Action): AppState {
     }
 
     case "CLOSE_CHAT": {
-      const c = state.conversations[action.id];
-      if (!c) return state;
-      return {
-        ...state,
-        activeConversationId:
-          state.activeConversationId === action.id
-            ? action.next
-            : state.activeConversationId,
-        conversations: {
-          ...state.conversations,
-          [c.id]: { ...c, closed: true },
-        },
-      };
+      const next = appReducer(state,{type:"DELETE_CONVERSATION",id:action.id});
+      return state.activeConversationId===action.id && action.next && next.conversations[action.next]
+        ? {...next,activeConversationId:action.next} : next;
+    }
+    case "PURGE_CHAT": {
+      const archived={...state.archived};
+      delete archived[action.id];
+      return {...state,archived};
+    }
+    case "RESTORE_CHAT": {
+      const item=state.archived?.[action.id];
+      if(!item || Date.now()-item.archivedAt>=ARCHIVE_TTL)return state;
+      const {archivedAt,...chat}=item;
+      const repo=state.repositories.find(r=>r.id===chat.repositoryId || (chat.repositoryPath && r.path===chat.repositoryPath));
+      const restored={...chat,closed:false,repositoryPath:repo?.path??null,repositoryId:repo?.id??null,updatedAt:Date.now()};
+      return {...appReducer(state,{type:"PURGE_CHAT",id:action.id}),
+        conversations:{...state.conversations,[chat.id]:restored},
+        repositories:state.repositories.map(r=>r===repo?{...r,conversationIds:[chat.id,...r.conversationIds.filter(id=>id!==chat.id)]}:r)};
     }
     case "CHAT_TOOLS": {
       const c=state.conversations[action.id]
@@ -220,9 +230,7 @@ export function appReducer(state: AppState, action: Action): AppState {
         ...state,
         activeConversationId: c.id,
         activeRepositoryId: c.repositoryId,
-        conversations: c.closed
-          ? { ...state.conversations, [c.id]: { ...c, closed: false } }
-          : state.conversations,
+        conversations:{...state.conversations,[c.id]:{...c,updatedAt:Date.now()}},
         view: "chat",
       };
     }
@@ -234,39 +242,8 @@ export function appReducer(state: AppState, action: Action): AppState {
       if (existing) {
         return appReducer(state, { type: "SELECT_PROJECT", id: existing.id });
       }
-      const restoredIds = action.repository.path
-        ? Object.values(state.conversations)
-            .filter(
-              (conversation) =>
-                conversation.repositoryId === null &&
-                conversation.repositoryPath === action.repository.path,
-            )
-            .sort((a, b) => b.updatedAt - a.updatedAt)
-            .map((conversation) => conversation.id)
-        : [];
-      const repository = {
-        ...action.repository,
-        conversationIds: restoredIds,
-      };
-      const conversations = { ...state.conversations };
-      for (const id of restoredIds) {
-        const conversation = conversations[id];
-        if (conversation) {
-          conversations[id] = {
-            ...conversation,
-            repositoryId: repository.id,
-            repositoryPath: repository.path,
-          };
-        }
-      }
-      return {
-        ...state,
-        repositories: [...state.repositories, repository],
-        conversations,
-        activeRepositoryId: repository.id,
-        activeConversationId: restoredIds[0] ?? null,
-        view: "chat",
-      };
+      const repository={...action.repository,conversationIds:[]};
+      return {...state,repositories:[...state.repositories,repository],activeRepositoryId:repository.id,activeConversationId:null,view:"chat"};
     }
 
     case "SELECT_PROJECT": {
@@ -304,16 +281,13 @@ export function appReducer(state: AppState, action: Action): AppState {
     case "DELETE_PROJECT": {
       const repo = state.repositories.find((r) => r.id === action.id);
       if (!repo) return state;
-      const conversations = { ...state.conversations };
-      for (const cid of repo.conversationIds) {
-        const conversation = conversations[cid];
-        if (conversation) {
-          conversations[cid] = {
-            ...conversation,
-            repositoryId: null,
-            repositoryPath: repo.path,
-          };
-        }
+      const conversations={...state.conversations};
+      const archived={...state.archived};
+      for(const cid of repo.conversationIds){
+        const chat=conversations[cid];
+        if(!chat)continue;
+        archived[cid]={...chat,archivedAt:Date.now(),repositoryPath:repo.path};
+        delete conversations[cid];
       }
       const repositories = state.repositories.filter((r) => r.id !== action.id);
       const activeRepositoryId =
@@ -327,7 +301,7 @@ export function appReducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         repositories,
-        conversations,
+        conversations, archived,
         activeRepositoryId,
         activeConversationId,
       };
@@ -350,7 +324,9 @@ export function appReducer(state: AppState, action: Action): AppState {
     }
 
     case "DELETE_CONVERSATION": {
-      const { [action.id]: _removed, ...rest } = state.conversations;
+      const { [action.id]: removed, ...rest } = state.conversations;
+      if(!removed)return state;
+      const archived={...state.archived,[action.id]:{...removed,archivedAt:Date.now()}};
       const repositories = state.repositories.map((r) => ({
         ...r,
         conversationIds: r.conversationIds.filter((cid) => cid !== action.id),
@@ -361,7 +337,7 @@ export function appReducer(state: AppState, action: Action): AppState {
           : state.activeConversationId;
       return {
         ...state,
-        conversations: rest,
+        conversations: rest, archived,
         repositories,
         activeConversationId,
       };
@@ -394,8 +370,11 @@ export function appReducer(state: AppState, action: Action): AppState {
     case "ADD_MESSAGE": {
       const conv = state.conversations[action.conversationId];
       if (!conv) return state;
-      const isFirstUserMessage =
-        action.role === "user" && conv.messages.length === 0;
+      const end = action.replaceFrom
+        ? conv.messages.findIndex(m=>m.id===action.replaceFrom && m.role==="user")
+        : conv.messages.length;
+      if(end<0) return state;
+      const isFirstUserMessage = action.role === "user" && end === 0;
       const updated: Conversation = touch({
         ...conv,
         title:
@@ -403,7 +382,7 @@ export function appReducer(state: AppState, action: Action): AppState {
             ? deriveTitle(action.content)
             : conv.title,
         messages: [
-          ...conv.messages,
+          ...conv.messages.slice(0,end),
           {
             id: action.messageId,
             role: action.role,
@@ -740,7 +719,7 @@ export function appReducer(state: AppState, action: Action): AppState {
     case "SYNC_AGENT_SESSIONS": {
       const conversations = { ...state.conversations };
       const repositories = state.repositories.map((repository) => {
-        const nextIds = action.payload.repositoryConversationIds[repository.id];
+        const nextIds = action.payload.repositoryConversationIds[repository.id]?.filter(id=>!state.archived?.[id] && !action.payload.conversations[id]?.closed);
         if (!nextIds) return repository;
         for (const previousId of repository.conversationIds) {
           if (!nextIds.includes(previousId)) delete conversations[previousId];

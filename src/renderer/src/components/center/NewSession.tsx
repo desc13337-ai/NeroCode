@@ -1,3 +1,7 @@
+import {createPortal} from "react-dom";
+import {ContextMenu} from "../sidebar/ContextMenu";
+import {queueSettingsSection} from "../../lib/appEvents";
+import {ModelPing,CheckModels,useModelChecks} from "./ModelChecks";
 import {ChatToolsMenu} from "./ChatToolsMenu"
 import {
   memo,
@@ -434,7 +438,7 @@ function NewSessionBase({
   onStop?: () => void;
 }): JSX.Element {
   const {
-    state,
+    state, setView,
     selectProject,
     openProject,
     deleteProject,
@@ -486,6 +490,16 @@ function NewSessionBase({
   const [repoSource, setRepoSource] = useState<RepoSource>("folder");
   const [modelOpen, setModelOpen] = useState(false);
   const [modelToolOpen, setModelToolOpen] = useState(false);
+  const checks=useModelChecks();
+  const [renaming,setRenaming]=useState<ModelOption>();
+  const [modelMenu,showModelMenu]=useState<{x:number;y:number;model:ModelOption}>();
+  function providerSettings(id?:string){
+    if(id)sessionStorage.setItem("nero.editProvider",id);
+    setModelToolOpen(false);
+    queueSettingsSection("providers");
+    setView("settings");
+    emitAppEvent("settings:section",{section:"providers"});
+  }
   const [editOpen, setEditOpen] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -1146,7 +1160,7 @@ function NewSessionBase({
         setModelOpen(false);
       if (
         modelToolRef.current &&
-        !modelToolRef.current.contains(e.target as Node)
+        !modelToolRef.current.contains(e.target as Node) && !(e.target as Element).closest(".modelContext")
       )
         setModelToolOpen(false);
       if (editRef.current && !editRef.current.contains(e.target as Node))
@@ -2280,21 +2294,28 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
             )}
           </div>
 
-          <div className="ns__chip-wrap" ref={modelToolRef}>
+          {agentWindow && <ComposerProjectPicker menusDown={menusDown} />}
+          <div className="ns__chip-wrap ns__model-wrap" ref={modelToolRef}>
             <button
               className={`ns__chip ns__chip--ghost${modelToolOpen ? " ns__chip--open" : ""}`}
               type="button"
-              onClick={() => setModelToolOpen((v) => !v)}
-              disabled={models.length === 0}
+              onClick={() => models.length ? setModelToolOpen((v) => !v) : providerSettings()}
             >
               <span>
                 {activeModel
-                  ? activeModel.label.length > 18
+                  ? activeModel.providerId.startsWith("chatgpt-") ? activeModel.providerName+" · "+activeModel.label : activeModel.label.length > 18
                     ? activeModel.label.slice(0, 17) + "…"
                     : activeModel.label
                   : t("chat.noModels")}
               </span>
             </button>
+            {modelMenu && createPortal(<ContextMenu
+              className="modelContext" variant="plain" x={modelMenu.x} y={modelMenu.y} onClose={()=>showModelMenu(undefined)}
+              items={[
+                {label:"Переименовать",onClick:()=>setRenaming(modelMenu.model)},
+                {label:"Настройки провайдера",onClick:()=>providerSettings(modelMenu.model.providerId)},
+                {label:"Проверить пинг",disabled:checks.status(modelMenu.model)==="pending",onClick:()=>void checks.check([modelMenu.model])}
+              ]}/>,document.body)}
             {modelToolOpen && models.length > 0 && (
               <div
                 className={`ns__menu${menusDown ? "" : " ns__menu--up"} ns__model-menu`}
@@ -2307,14 +2328,35 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
                     role="group"
                     aria-label={group.providerName}
                   >
-                    <div className="ns__model-provider" aria-hidden="true">
+                    <div className="ns__model-provider">
                       <span className="ns__model-provider-name">
                         {group.providerName}
                       </span>
+                      <CheckModels busy={group.models.some(m=>checks.status(m)==="pending")} onClick={()=>void checks.check(group.models)}/>
                     </div>
-                    {group.models.map((m) => (
+                    {group.models.map((m) => renaming?.providerId===m.providerId && renaming.modelId===m.modelId ? (
+                      <input className="ns__rename-model" key={JSON.stringify([m.providerId,m.modelId])}
+                        autoFocus aria-label="Название модели" defaultValue={m.label} maxLength={80}
+                        onFocus={e=>e.target.select()}
+                        onBlur={()=>setRenaming(undefined)}
+                        onKeyDown={e=>{
+                          e.stopPropagation();
+                          if(e.key==="Escape")setRenaming(undefined);
+                          if(e.key!=="Enter" || e.nativeEvent.isComposing)return;
+                          e.preventDefault();
+                          const label=e.currentTarget.value.trim();
+                          if(!label)return;
+                          void providersService.renameModel(m.providerId,m.modelId,label);
+                          setRenaming(undefined);
+                        }}/>
+                    ) : (
                       <button
                         key={`${m.providerId}:${m.modelId}`}
+                        onContextMenu={e=>{
+                          e.preventDefault();
+                          e.stopPropagation();
+                          showModelMenu({x:e.clientX,y:e.clientY,model:m});
+                        }}
                         type="button"
                         role="menuitem"
                         className={`ns__menu-item${
@@ -2328,7 +2370,8 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
                           setModelToolOpen(false);
                         }}
                       >
-                        <span className="ns__menu-label">{m.label}</span>
+                        <span className="ns__menu-label" title={m.label}>{m.label}</span>
+                        <ModelPing result={checks.status(m)}/>
                         {activeModel?.providerId === m.providerId &&
                           activeModel?.modelId === m.modelId && (
                             <Check size={13} />
@@ -2390,6 +2433,7 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
               </div>
             )}
           </div>
+          {agentWindow && <ContextUsageControl placement={menusDown ? "below-right" : "above-right"} />}
 
           <div className="ns__attach-wrap" ref={plusRef}>
             <input
@@ -2446,14 +2490,7 @@ ${escapeAttachmentMarkup(extracted)}${clipped}
         </div>
       </div>
 
-      {agentWindow && (
-        <div className="ns__agent-underbar">
-          <ComposerProjectPicker menusDown={menusDown} />
-          <ContextUsageControl
-            placement={menusDown ? "below-right" : "above-right"}
-          />
-        </div>
-      )}
+
     </div>
   );
 }

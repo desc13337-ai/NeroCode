@@ -205,7 +205,7 @@ function createStdioSession(server: McpServer): StdioSession {
   session.initialized = stdioRequest(session, "initialize", {
     protocolVersion: "2024-11-05",
     capabilities: {},
-    clientInfo: { name: "NeroCode", version: "0.3.5" },
+    clientInfo: { name: "NeroCode", version: "0.3.6" },
   }).then(() => {
     stdioNotify(session, "notifications/initialized");
   });
@@ -328,7 +328,7 @@ async function getHttpSession(server: McpServer): Promise<HttpSession> {
     next.initialized = httpRpc(nextServer(server), next, "initialize", {
       protocolVersion: "2024-11-05",
       capabilities: {},
-      clientInfo: { name: "NeroCode", version: "0.3.5" },
+      clientInfo: { name: "NeroCode", version: "0.3.6" },
     }).then(() =>
       httpRpc(server, next, "notifications/initialized", undefined, true).then(
         () => undefined,

@@ -1,4 +1,4 @@
-import { OPENCODE_FREE_MODEL_IDS } from "../../../shared/opencodeFreeModels";
+
 
 export type ProviderApi = "openai" | "anthropic" | "gemini" | "custom" | "kiro";
 
@@ -53,8 +53,8 @@ export const KNOWN_PROVIDERS: ProviderDef[] = [
   },
   {
     id: "openai",
-    name: "OpenAI",
-    description: "Модели GPT для повседневных задач.",
+    name: "OpenAI · ChatGPT",
+    description: "Вход через браузер без API-ключа. Подключайте каждый аккаунт отдельно.",
     api: "openai",
     baseUrl: "https://api.openai.com/v1",
     url: "https://platform.openai.com/docs/api-reference",
@@ -124,16 +124,6 @@ export const KNOWN_PROVIDERS: ProviderDef[] = [
       "codestral-latest",
       "pixtral-large-latest",
     ],
-  },
-  {
-    id: "opencode",
-    name: "OpenCode Free",
-    description: "Бесплатные нейросети OpenCode без авторизации.",
-    api: "openai",
-    baseUrl: "https://opencode.ai/zen/v1",
-    url: "https://opencode.ai",
-    recommended: true,
-    models: [...OPENCODE_FREE_MODEL_IDS],
   },
   {
     id: "opencode-go",

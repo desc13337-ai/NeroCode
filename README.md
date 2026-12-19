@@ -14,12 +14,20 @@ A desktop workspace for coding with AI. Open a local folder, discuss a change wi
 
 NeroCode is an independent project with no official affiliation to OpenAI or CrabCode.
 
+## What's new in 0.3.6
+
+- Sign in with multiple ChatGPT accounts via Codex CLI. On Windows, install it with `npm install -g @openai/codex`, then use **Settings → Providers → OpenAI · ChatGPT** for each account.
+- Check response times for one model or a provider's entire list. Each check uses real model quota. Right-click a model to rename it.
+- Edit sent messages, browse recent chats and restore closed or deleted chats for 14 days in **Settings → General**.
+- Configure automatic retries, plan checks, final-only replies and a collapsible activity log.
+- Browse compatible plugins from GitHub and enjoy faster sidebar updates.
+
 ## Quick start
 
-1. Download **NeroCode-0.3.5-windows-x64.zip** from [Releases](https://github.com/desc13337-ai/NeroCode/releases/latest). The Windows build is unsigned.
+1. Download **NeroCode-0.3.6-windows-x64.zip** from [Releases](https://github.com/desc13337-ai/NeroCode/releases/latest). The Windows build is unsigned.
 2. Extract the entire archive and run **NeroCode.exe**. Keep the adjacent DLLs and resources together.
 3. Choose a character and optionally enter your name. Open **Settings → Providers** to configure your model.
-4. Choose **Projects → New project** and open a folder. The top-right panel icon opens Files, Browser or Terminal.
+4. Use the folder button next to **Projects** in the sidebar to open a folder. The top-right panel icon opens Files, Browser or Terminal.
 
 ## Overview
 

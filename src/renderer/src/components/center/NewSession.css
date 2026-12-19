@@ -3335,3 +3335,15 @@
 .chat--agent .ns__command-item--active .ns__command-name {
   font-weight: 500;
 }
+.ns__menu.ns__model-menu {left:auto;right:0;width:min(310px,86vw);max-height:min(390px,52vh)}
+.ns__model-menu .ns__menu-label {flex:1;text-align:left;white-space:nowrap}
+.checkModels {margin-left:auto;background:none;color:inherit;border:0;display:grid;place-items:center;cursor:pointer;border-radius:6px;padding:4px}
+.checkModels:hover {background:#8883;color:var(--color-text)}
+.checkModels:disabled {cursor:progress}
+.checkModels:disabled svg {animation:modelRefresh .85s linear infinite}
+@keyframes modelRefresh {to{transform:rotate(360deg)}}
+.modelPing {font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;margin-left:auto}
+.modelPing.good {color:#58cc8b}
+.modelPing.slow {color:#e2bb48}
+.modelPing.bad {color:#f57373}
+.ns__rename-model{box-sizing:border-box;width:100%;padding:6px 9px;border-radius:7px;border:1px solid var(--color-border-strong);background:var(--color-surface-raised);color:var(--color-text);font:inherit}

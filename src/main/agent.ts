@@ -9,7 +9,9 @@ import {
   type IpcMain,
 } from "electron";
 import { createHash, randomUUID } from "node:crypto";
-import { getActiveProvider, setActiveProviderModel } from "./providers";
+import { executeTurn, turnInstructions } from "./executeTurn";
+import { chatWithAccount } from "./chatgpt";
+import { getActiveProvider } from "./providers";
 import { createOpenCodeHeaders } from "./opencodeHeaders";
 import {
   TOOL_DEFS,
@@ -52,11 +54,11 @@ import {
 } from "../shared/dialogueLanguage";
 import {
   buildContextUsageSnapshot,
-  contextWindowForModel,
+
   estimateTokensFromChars,
   type ContextCharBreakdown,
 } from "../shared/contextUsage.ts";
-import { OPENCODE_FREE_MODELS } from "../shared/opencodeFreeModels";
+import { probeReply, probeFailure } from "./modelProbe";
 import {
   buildPersonalizeFinalReminder,
   buildPersonalizeSystemBlock,
@@ -104,6 +106,7 @@ interface ContextUsageTracker {
 }
 
 interface SendOptions {
+  probe?: boolean;
   cwd: string | null;
   access?: "normal" | "high";
   editMode?: "auto" | "ask" | "readonly";
@@ -233,6 +236,7 @@ function availableToolDefs(opts: SendOptions) {
   let tools = opts.webEnabled
     ? TOOL_DEFS
     : TOOL_DEFS.filter((tool) => !WEB_TOOL_NAMES.has(tool.name));
+  if (getGeneralSettings().quietAgent) tools = tools.filter(tool=>tool.name!=="report_progress");
   if (!opts.commandExecutionRequested) {
     tools = tools.filter((tool) => tool.name !== "run_command");
   }
@@ -325,6 +329,7 @@ async function runToolForRequest(
   if (opts.abortSignal?.aborted) {
     return { text: "Cancelled by user." };
   }
+  if(opts.probe) throw Error("Модель вызвала инструмент вместо контрольного ответа");
   const definition = availableToolDefs(opts).find((tool) => tool.name === name);
   if (!definition)
     return {
@@ -1181,6 +1186,8 @@ async function runAgent(
   requestId: string,
   messages: ChatMessage[],
   opts: SendOptions,
+  continuation: string,
+  provider: Awaited<ReturnType<typeof getActiveProvider>>,
 ): Promise<void> {
   const signal = opts.abortSignal ?? new AbortController().signal;
   if (signal.aborted) return;
@@ -1205,6 +1212,10 @@ async function runAgent(
       typeof args[1] === "string"
     ) {
       assistantMemoryText += args[1];
+    }
+    if(generalSettings.quietAgent && channel==="agent:tool") assistantMemoryText="";
+    if(generalSettings.quietAgent && channel==="agent:done"){
+      assistantMemoryText=assistantMemoryText.split("[[NERO_FINAL]]").at(-1)?.trim() ?? "";
     }
     if (
       channel === "agent:done" &&
@@ -1264,9 +1275,11 @@ async function runAgent(
       error,
     );
   }
-  const active = await getActiveProvider(signal);
+  const active = provider;
+  const instructions = turnInstructions(generalSettings);
   if (signal.aborted) return;
   const compactedMessages = compactHistory(messages);
+  if(continuation) compactedMessages.push({role:"user",content:continuation});
   const effectiveOpts: SendOptions = {
     ...opts,
     send,
@@ -1280,6 +1293,20 @@ async function runAgent(
 
     computerAccessRequested: (opts.access ?? "high") === "high",
   };
+  if (active?.config.catalogId === "chatgpt") {
+    try {
+      if (messages.at(-1)?.images?.length) throw Error("Подключение ChatGPT пока поддерживает только текст.");
+      const input = [generalSettings.personalizePrompt, instructions, ...compactedMessages.map(m=>m.role+": "+m.content)].filter(Boolean).join("\n\n");
+      await chatWithAccount(active.config.id, active.model, input, opts.cwd,
+        (opts.access ?? "high")==="high" && (opts.editMode ?? "auto")==="auto",
+        !!opts.webEnabled, signal, text=>send("agent:chunk",requestId,text),
+        tool=>send("agent:tool",requestId,tool), generalSettings.quietAgent);
+      if(!signal.aborted) send("agent:done",requestId);
+    } catch(error) {
+      if(!signal.aborted) send("agent:error",requestId,error instanceof Error?error.message:String(error));
+    }
+    return;
+  }
   const isFreeProvider =
     active?.config.catalogId === "opencode" ||
     active?.config.baseUrl.includes("opencode.ai");
@@ -1307,6 +1334,8 @@ async function runAgent(
     generalSettings.personalizePrompt,
   );
   let system = builtSystem.text;
+  if(generalSettings.quietAgent) system=system.replace(/## Public activity thoughts[\s\S]*?(?=## Adaptive execution plans)/,"");
+  system+="\n"+instructions;
   const runtimeSystemStart = system.length;
   if (personalizeSystemBlock) {
     system = `${personalizeSystemBlock}\n\n${system}`;
@@ -1414,21 +1443,6 @@ interface OpenAIToolCall {
   args: string;
 }
 
-async function shouldFallbackOpenCodeModel(
-  response: Response,
-): Promise<boolean> {
-  if ([429, 500, 502, 503, 504].includes(response.status)) return true;
-  if (![400, 401, 403, 404].includes(response.status)) return false;
-
-  const body = await response
-    .clone()
-    .text()
-    .catch(() => "");
-  return /model|provider|upstream|endpoint|not supported|unavailable|capacity|overloaded/i.test(
-    body,
-  );
-}
-
 async function loopOpenAI(
   send: Emit,
   requestId: string,
@@ -1463,10 +1477,7 @@ async function loopOpenAI(
     active.config.catalogId === "opencode" ||
     active.config.catalogId === "opencode-go" ||
     active.config.baseUrl.includes("opencode.ai");
-  const isPublicOpenCode =
-    active.config.catalogId === "opencode" && !active.apiKey;
-  let requestModel = active.model;
-  const attemptedOpenCodeModels = new Set([requestModel]);
+  const requestModel = active.model;
   const cacheKey = openAICacheKey(active, system, opts);
   const supportsReasoningEffort =
     /(?:^|[\/_.-])(o[1-9]|gpt-5|reason(?:er|ing)?|r1)(?:$|[\/_.-])/i.test(
@@ -1587,42 +1598,13 @@ async function loopOpenAI(
       return response;
     };
 
-    let res = await fetchCompatible();
-    while (
-      !res.ok &&
-      isPublicOpenCode &&
-      (await shouldFallbackOpenCodeModel(res))
-    ) {
-      const fallback = OPENCODE_FREE_MODELS.find(
-        (model) => !attemptedOpenCodeModels.has(model.id),
-      );
-      if (!fallback) break;
-
-      await res.body?.cancel().catch(() => undefined);
-      requestModel = fallback.id;
-      attemptedOpenCodeModels.add(requestModel);
-      cacheMode = "none";
-      res = await fetchCompatible();
-    }
-
-    if (res.ok && requestModel !== active.model) {
-      active.model = requestModel;
-      active.contextWindow = contextWindowForModel(requestModel);
-      setActiveProviderModel(active.config.id, requestModel);
-      if (opts.contextUsage) {
-        opts.contextUsage.model = requestModel;
-        opts.contextUsage.contextWindow = active.contextWindow;
-      }
-    }
-
+    const res = await fetchCompatible();
     if (!res.ok || !res.body) {
       const text = await res.text().catch(() => res.statusText);
       send(
         "agent:error",
         requestId,
-        isPublicOpenCode
-          ? `NeroCode free models are temporarily unavailable (${res.status}). Please retry shortly.`
-          : `Request failed (${res.status}): ${text}`,
+        `Request failed (${res.status}): ${text}`,
       );
       return;
     }
@@ -1640,7 +1622,7 @@ async function loopOpenAI(
     let providerTotalTokens = 0;
     let providerCachedInputTokens = 0;
 
-    await pumpSSE(res.body, (data) => {
+    await pumpSSE(res.body, !!opts.probe, (data) => {
       if (data === "[DONE]") return "done";
       try {
         const json = JSON.parse(data);
@@ -1931,7 +1913,7 @@ async function loopAnthropic(
     let providerOutputTokens = 0;
     let providerCachedInputTokens = 0;
 
-    await pumpSSE(res.body, (data) => {
+    await pumpSSE(res.body, !!opts.probe, (data) => {
       try {
         const json = JSON.parse(data);
         if (json.type === "message_start") {
@@ -2627,7 +2609,7 @@ async function loopGemini(
     // Antigravity backend converts a `thought` part into an Anthropic
     // `thinking` block, which is rejected when `signature` is missing.
     let stepThoughtSignature = "";
-    await pumpSSE(res.body, (data) => {
+    await pumpSSE(res.body, !!opts.probe, (data) => {
       console.log("[AG Debug] SSE raw chunk:", data.slice(0, 300));
       try {
         const json = JSON.parse(data);
@@ -2878,23 +2860,44 @@ async function getGeminiSystemCache(
 
 async function pumpSSE(
   body: ReadableStream<Uint8Array>,
+  probe: boolean,
   consume: (data: string) => "cont" | "done",
 ): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      const t = line.trim();
-      if (!t.startsWith("data:")) continue;
-      const data = t.slice(5).trim();
-      if (consume(data) === "done") return;
+  let finished=false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop() ?? "";
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith("data:") && !t.startsWith("{")) continue;
+        const data = t.startsWith("data:") ? t.slice(5).trim() : t;
+        if(data==="[DONE]")return;
+        if(!data)continue;
+        if(probe || data.includes('"error"')){
+          let json;
+          try{json=JSON.parse(data)}catch{
+            if(probe)throw Error("Некорректный формат ответа провайдера");
+            continue;
+          }
+          const error=json?.error ?? json?.response?.error ?? (json?.type==="error" ? json.message || "Ошибка потока" : null);
+          if(error)throw Error(String(error.message ?? error));
+          const finish=json?.choices?.[0]?.finish_reason ?? json?.response?.candidates?.[0]?.finishReason ?? json?.candidates?.[0]?.finishReason;
+          if(probe && finish && finish.toLowerCase()!=="stop")throw Error("Ответ прерван: "+finish);
+          if(finish)finished=true;
+        }
+        if(t.startsWith("data:") && consume(data)==="done")return;
+      }
+      if(done)break;
     }
+    if(probe && !finished)throw Error("Поток прерван без подтверждения завершения");
+  } finally {
+    await reader.cancel().catch(()=>undefined);
   }
 }
 
@@ -3306,6 +3309,10 @@ async function loopKiro(
 
           try {
             const frame = parseKiroEventFrame(frameBytes);
+            if(opts.probe && [ "error","exception" ].includes(String(frame.headers[":message-type"]))){
+              send("agent:error",requestId,frame.payload?.message || "Kiro отклонил запрос");
+              return;
+            }
             const eventType = (frame.headers[":event-type"] as string) || "";
 
             if (
@@ -3515,7 +3522,60 @@ async function mockStream(
   if (!signal.aborted) send("agent:done", requestId);
 }
 
+async function probeModel(providerId:string,modelId:string) {
+  const signal=AbortSignal.timeout(45000);
+  const target={providerId,modelId};
+  let key="";
+  try{
+    const active=await getActiveProvider(signal,target);
+    if(!active)return {error:"Модель отсутствует в настройках провайдера"};
+    key=active.apiKey;
+    const token="OK"+randomUUID().slice(0,8);
+    const prompt="Return exactly this string without punctuation, formatting or explanation: "+token;
+    const policy="Connectivity check. Reply only with the requested string. Never invoke tools.";
+    let text="",failure="",done=false,ms:number|undefined;
+    const start=performance.now();
+    const send:Emit=(channel,_id,value)=>{
+      if(channel==="agent:error")failure=String(value||"Ошибка провайдера");
+      if(channel==="agent:done")done=true;
+      if(channel==="agent:chunk" && typeof value==="string"){
+        if(value.trim())ms??=performance.now()-start;
+        text=(text+value).slice(0,512);
+      }
+    };
+    const id=randomUUID();
+    if(active.config.catalogId==="chatgpt"){
+      await chatWithAccount(providerId,modelId,policy+" "+prompt,null,false,false,signal,
+        chunk=>send("agent:chunk",id,chunk),()=>{failure="Модель вызвала инструмент"},true,true);
+      done=true;
+    }else{
+      if(!active.config.baseUrl || (!key && active.config.catalogId!=="opencode" && !active.config.baseUrl.includes("opencode.ai")))
+        return {error:"Проверьте адрес и ключ провайдера"};
+      const api=active.config.api;
+      const loop=api==="anthropic"?loopAnthropic:api==="gemini"?loopGemini:
+        api==="kiro"||active.config.catalogId==="kiro"?loopKiro:loopOpenAI;
+      await loop(send,id,active,policy,[{role:"user",content:prompt}],{
+        cwd:null,probe:true,abortSignal:signal,editMode:"readonly",access:"normal",
+        reasoningEffort:"medium",send,requestId:id,
+      },signal);
+    }
+    signal.throwIfAborted();
+    if(failure)return probeFailure(failure,key);
+    if(text.trim()!==token && /error|failed|limit|quota|unauthorized|denied|ошиб|лимит|недоступ/i.test(text))
+      return probeFailure("Ответ не совпал с контрольной строкой · "+text,key);
+    return probeReply(token,text,ms,done);
+  }catch(error){
+    if(signal.aborted)return {error:"Нет ответа за 45 секунд"};
+    if(error instanceof Error && error.cause instanceof Error)return probeFailure(error.cause,key);
+    return probeFailure(error,key);
+  }
+}
+
 export function registerAgent(ipcMain: IpcMain): void {
+  ipcMain.handle("providers:probe",(_event,providerId:string,modelId:string)=>{
+    if(!providerId||!modelId)return {error:"Не выбрана модель"};
+    return probeModel(providerId,modelId);
+  });
   ipcMain.on(
     "agent:send",
     (event, requestId: string, messages: ChatMessage[], opts?: SendOptions) => {
@@ -3525,10 +3585,13 @@ export function registerAgent(ipcMain: IpcMain): void {
       const send: Emit = (channel, ...args) => {
         if (!event.sender.isDestroyed()) event.sender.send(channel, ...args);
       };
-      void turnTools.run(opts?.chatTools??{},()=>runAgent(send, requestId, messages, {
-        ...(opts ?? { cwd: null }),
-        abortSignal: controller.signal,
-      }))
+      void turnTools.run(opts?.chatTools??{},async ()=>{
+        const provider=await getActiveProvider(controller.signal);
+        return executeTurn(getGeneralSettings(),requestId,controller.signal,send,
+          (emit,continuation)=>runAgent(emit, requestId, messages, {
+            ...(opts ?? { cwd: null }), abortSignal: controller.signal,
+          },continuation,provider));
+      })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) {
             send(

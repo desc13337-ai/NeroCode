@@ -103,8 +103,7 @@
   transform: translateY(-9px) rotate(3deg);
 }
 .projectGrid button:hover i:after {
-  transform: perspective(220px) rotateX(-22deg);
-  transform-origin: bottom;
+  clip-path: polygon(0 10%, 41% 10%, 51% 32%, 100% 32%, 100% 100%, 0 100%);
 }
 .projectGrid button:hover i[data-pages="3"]:before {
   box-shadow:
@@ -114,8 +113,7 @@
 .gallery,
 .plugins-manager-modal,
 .pitch,
-.settings__main-content,
-.chatRows {
+.settings__main-content {
   animation: workspaceIn 0.21s ease-out;
 }
 .projectGrid > div {
@@ -228,3 +226,25 @@
 .modelList span {
   cursor: grab;
 }
+.gallery .projectGrid i {
+  isolation:isolate;
+  clip-path:inset(0 round 25%);
+}
+.gallery .projectGrid i:after {
+  border-radius: 10px 10px 0 0;
+  transition:clip-path .32s ease;
+}
+.chatFold {
+  display:grid;
+  grid-template-rows:1fr;
+  transition:grid-template-rows .27s ease, visibility .27s;
+}
+.chatFold[aria-hidden=true] { grid-template-rows:0fr; }
+.chatRows { min-height:0; overflow:hidden; transition:transform .27s ease, opacity .2s; }
+.chatFold[aria-hidden=true] .chatRows {transform:translateY(-12px); opacity:0}
+.chatBusy { display:flex; flex:none; gap:3px; align-items:center; justify-content:center; width:24px; height:24px }
+.chatBusy i {height:4px;width:4px;border-radius:50%;background:currentColor;animation:chatPulse 1.15s ease-in-out infinite}
+.chatBusy i:nth-child(2){animation-delay:.14s}
+.chatBusy i:nth-child(3){animation-delay:.28s}
+@keyframes chatPulse {0%,60%,100%{opacity:.42;transform:translateY(1px)}30%{opacity:1;transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.chatBusy i,.chatFold,.chatRows,.gallery .projectGrid i:after{animation:none;transition:none}}

@@ -92,7 +92,11 @@ function ChatPanelBase({
     });
   }, []);
 
-  const messages = activeConversation?.messages ?? [];
+  const [editing,setEditing]=useState<string|null>(null);
+  useEffect(()=>setEditing(null),[activeConversation?.id]);
+  const allMessages=activeConversation?.messages ?? [];
+  const editIndex=editing ? allMessages.findIndex(m=>m.id===editing) : -1;
+  const messages=editIndex<0 ? allMessages : allMessages.slice(0,editIndex+1);
   const activeConversationId = activeConversation?.id ?? null;
   const visibleMessageCount =
     messageWindow.conversationId === activeConversationId
@@ -330,11 +334,17 @@ function ChatPanelBase({
             </button>
           )}
           {visibleMessages.map((m) => (
-            <MessageItem key={m.id} message={m} />
+            <MessageItem key={m.id} message={m}
+              editing={editing===m.id} onEdit={setEditing} busy={streaming}
+              onSubmit={editing===m.id ? text=>{
+                sendMessage(text,m.attachments,undefined,false,true,m.id);
+                setEditing(null);
+              }:undefined}
+            />
           ))}
         </div>
       </div>
-      <div className="chat__composer-wrap">
+      <div className="chat__composer-wrap" style={editIndex>=0?{display:"none"}:undefined}>
         <NewSession
           onSend={sendMessage}
           showHeader={false}

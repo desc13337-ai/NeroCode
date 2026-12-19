@@ -1,6 +1,6 @@
 import {Signature} from "../../Profile"
-import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Sparkles, Clock } from "../icons/lucide";
+import { useSyncExternalStore, memo, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Pencil, AlertCircle, Sparkles, Clock } from "../icons/lucide";
 import type { ChatMessage, MessageSegment, ToolCall } from "../../domain/types";
 import { translateForLanguage, useT } from "../../i18n";
 import type { TKey } from "../../i18n/translations";
@@ -15,7 +15,7 @@ import TaskList from "../ui/task-list";
 import { ToolGroup } from "../ui/tool-group";
 
 function isCoordinationTool(tool: ToolCall): boolean {
-  return tool.name === "report_progress" || tool.name === "update_plan";
+  return tool.name === "turn_boundary" || tool.name === "report_progress" || tool.name === "update_plan";
 }
 
 function formatDuration(ms: number): string {
@@ -881,8 +881,35 @@ const DiffView = memo(function DiffView({
   return <div className="diff">{renderedLines}</div>;
 });
 
-function MessageItemBase({ message }: { message: ChatMessage }): JSX.Element {
+let collapseWork = true;
+const subscribers = new Set<()=>void>();
+function setCollapse(value:boolean){
+  collapseWork=value;
+  subscribers.forEach(notify=>notify());
+}
+window.api.settings.getGeneral().then(s=>setCollapse(s.collapseWork ?? true)).catch(()=>{});
+window.addEventListener("nero:collapse",e=>setCollapse((e as CustomEvent<boolean>).detail));
+function subscribeCollapse(notify:()=>void){
+  subscribers.add(notify);
+  return ()=>{subscribers.delete(notify)};
+}
+
+function MessageItemBase({ message, editing, onEdit, busy, onSubmit }: {
+  message: ChatMessage;
+  editing?: boolean;
+  onEdit?: (id:string|null)=>void;
+  busy?: boolean;
+  onSubmit?: (text:string)=>void;
+}): JSX.Element {
+  const [draft,setDraft]=useState("");
+  const [copied,setCopied]=useState(false);
+  useEffect(()=>{
+    if(!copied)return;
+    const timer=setTimeout(()=>setCopied(false),1500);
+    return ()=>clearTimeout(timer);
+  },[copied]);
   const t = useT();
+  const collapse = useSyncExternalStore(subscribeCollapse,()=>collapseWork);
   const isUser = message.role === "user";
   const hasTools =
     !isUser &&
@@ -913,10 +940,31 @@ function MessageItemBase({ message }: { message: ChatMessage }): JSX.Element {
   const showThinking =
     !isUser && !message.error && (Boolean(reasoning.trim()) || reasoningActive);
 
+  const [expanded,setExpanded]=useState(false);
+  const parts=message.segments ?? [];
+  const last=parts.at(-1);
+  const finished = !message.streaming && !message.error;
+  const finalText = finished && last?.kind==="text" ? cleanAssistantText(last.text)
+    : finished && !parts.length ? message.content : "";
+  const history = finished && last?.kind==="text" ? parts.slice(0,-1) : parts;
+  const fold = collapse && !isUser && Boolean(message.streaming || showThinking || hasTools ||
+    history.some(part=>part.kind==="text") || message.planItems?.length);
+  const activities = history.flatMap(part=>part.kind==="tool" ? [part.tool] : [])
+    .filter(tool=>!tool.memoryHit && !isCoordinationTool(tool));
+  const timeline: MessageSegment[] = parts.length ? history : [
+    ...(!finished && message.content ? [{kind:"text" as const,text:message.content}] : []),
+    ...(message.toolCalls ?? []).map(tool=>({kind:"tool" as const,tool})),
+  ];
+  const taskTools = parts.length ? activities : (message.toolCalls ?? []);
+  const waiting = taskTools.some(tool=>tool.status==="confirm-pending");
+  const work=<>
+    {showThinking && (<ThinkingReasoning content={reasoning} streaming={reasoningActive} startedAt={message.createdAt} durationMs={message.durationMs}/>)}
+    {!!message.planItems?.length && <TaskList items={message.planItems} streaming={message.streaming}/>}
+  </>;
   return (
     <div className={`message message--${message.role}`}>
       {isUser ? (
-        <div className="message__user">
+        <div className={editing?"message__user editing":"message__user"}>
           {message.attachments && message.attachments.length > 0 && (
             <div className="message__images">
               {message.attachments.map((attachment) =>
@@ -941,25 +989,63 @@ function MessageItemBase({ message }: { message: ChatMessage }): JSX.Element {
               )}
             </div>
           )}
-          {message.content && (
-            <div className="message__user-bubble">
-              {renderUserContent(message.content)}
+          {editing ? <form className="messageEdit" onSubmit={e=>{
+            e.preventDefault();
+            if(draft.trim() && !busy)onSubmit?.(draft);
+          }}>
+            <textarea rows={1} autoFocus aria-label="Редактировать сообщение" value={draft}
+              onFocus={e=>e.target.setSelectionRange(draft.length,draft.length)}
+              onChange={e=>setDraft(e.target.value)}
+              onKeyDown={e=>{
+                e.stopPropagation();
+                if(e.nativeEvent.isComposing)return;
+                if(e.key==="Escape")onEdit?.(null);
+                if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();e.currentTarget.form?.requestSubmit()}
+              }}/>
+            <small>Новый ответ заменит переписку после этого сообщения.</small>
+            <div>
+              <button type="button" onClick={()=>onEdit?.(null)}>Отмена</button>
+              <button disabled={!draft.trim()||busy} type="submit">Отправить</button>
             </div>
-          )}
+          </form> : <>
+            {message.content && <div className="message__user-bubble">
+              {renderUserContent(message.content)}
+            </div>}
+            <div className="messageActions">
+              <time title={new Date(message.createdAt).toLocaleString()}>
+                {new Date(message.createdAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}
+              </time>
+              <button type="button" title={copied?"Скопировано":"Скопировать сообщение"} aria-label="Скопировать сообщение"
+                disabled={!message.content} onClick={()=>{copyText(message.content);setCopied(true)}}>
+                {copied?<Check size={15}/>:<Copy size={15}/>}
+              </button>
+              <button type="button" aria-label="Редактировать сообщение" disabled={busy}
+                title={busy?"Сначала остановите ответ":"Редактировать сообщение"}
+                onClick={()=>{setDraft(message.content);onEdit?.(message.id)}}>
+                <Pencil size={15}/>
+              </button>
+            </div>
+          </>}
         </div>
       ) : (
         <div className="message__assistant"><Signature/>
-          {showThinking && (
-            <ThinkingReasoning
-              content={reasoning}
-              streaming={reasoningActive}
-              startedAt={message.createdAt}
-              durationMs={message.durationMs}
-            />
-          )}
-          {message.planItems && message.planItems.length > 0 && (
-            <TaskList items={message.planItems} streaming={message.streaming} />
-          )}
+          {fold ? <>
+            <details onToggle={e=>setExpanded(e.currentTarget.open)} style={{marginBottom:10}}>
+              <summary style={{cursor:"pointer",fontSize:13,opacity:0.78,padding:"5px 0"}}>
+                {message.streaming ? "В работе…" : "Ход работы"}
+                {taskTools.length>0 && " · "+taskTools.length}
+                {waiting ? " · требуется подтверждение" : !message.streaming && message.planItems?.some(t=>t.status!=="completed") ? " · есть незавершённые задачи" : ""}
+              </summary>
+              {expanded && work}
+              {expanded && timeline.map((part,i)=>part.kind==="text"
+                ? <TextSegment key={i} text={cleanAssistantText(part.text)}/>
+                : !part.tool.memoryHit && !isCoordinationTool(part.tool) &&
+                  <ToolRow key={part.tool.id+"-"+i} tool={part.tool}/>)}
+            </details>
+            {message.error ? <div className="message__error" role="alert"><AlertCircle size={15}/><span>{message.error}</span></div>
+              : finalText && <TextSegment text={finalText}/>}
+          </> : <>
+          {work}
           {message.error ? (
             <div className="message__error" role="alert">
               <AlertCircle size={15} />
@@ -1000,6 +1086,7 @@ function MessageItemBase({ message }: { message: ChatMessage }): JSX.Element {
             </>
           )}
 
+          </>}
           {showMeta && (
             <div className="message__meta" aria-hidden="true">
               {message.durationMs !== undefined && (

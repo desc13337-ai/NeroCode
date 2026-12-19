@@ -36,6 +36,14 @@ export function parseState(raw: string | null): AppState | null {
           : null;
       }
     }
+    parsed.archived??={};
+    for(const c of Object.values(parsed.conversations)){
+      if(c.closed || (!c.repositoryId && c.repositoryPath) || parsed.archived[c.id]){
+        parsed.archived[c.id]??={...c,archivedAt:Date.now()};
+        delete parsed.conversations[c.id];
+      }
+    }
+    for(const repo of parsed.repositories)repo.conversationIds=repo.conversationIds.filter(id=>!!parsed.conversations[id]);
     const cleanedConversations = parsed.conversations;
 
     if (
@@ -233,6 +241,7 @@ export function saveState(state: AppState): void {
     }
     const sharedState: AppState = {
       ...state,
+      archived:Object.fromEntries(Object.entries(state.archived??{}).map(([id,c])=>[id,{...c,messages:c.messages.slice(-MAX_LOCAL_STORAGE_MESSAGES).map(compactMessageForLocalStorage)}])),
       conversations: prunedConversations,
       changes: compactChangesForLocalStorage(state.changes),
       view: "chat",

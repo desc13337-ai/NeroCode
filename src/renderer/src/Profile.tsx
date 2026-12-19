@@ -7,7 +7,7 @@ import {
   ListChecks,
   SlidersHorizontal,
 } from "./components/icons/lucide";
-import { useState, useSyncExternalStore } from "react";
+import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./state/AppContext";
 import "./Profile.css";
 
@@ -64,15 +64,51 @@ function Face({ id }: { id: number }) {
     />
   );
 }
-export function Signature() {
+const visibleFaces = new Set<HTMLElement>();
+let frame=0, signatures=0;
+let pointerX=0,pointerY=0;
+function gaze(e:PointerEvent){
+  if(!visibleFaces.size)return;
+  pointerX=e.clientX;
+  pointerY=e.clientY;
+  if(frame)return;
+  frame=requestAnimationFrame(()=>{
+    frame=0;
+    const positions=Array.from(visibleFaces,face=>[face,face.getBoundingClientRect()] as const);
+    for(const [face,rect] of positions){
+      const x=pointerX-rect.left-rect.width/2,y=pointerY-rect.top-rect.height/2;
+      const distance=Math.max(140,Math.hypot(x,y));
+      const dx=(x/distance).toFixed(2),dy=(y/distance).toFixed(2);
+      if(face.style.getPropertyValue("--look-x")!==dx)face.style.setProperty("--look-x",dx);
+      if(face.style.getPropertyValue("--look-y")!==dy)face.style.setProperty("--look-y",dy);
+    }
+  });
+}
+export const Signature=memo(function Signature() {
+  const ref=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const face=ref.current?.querySelector<HTMLElement>(".face");
+    if(!face || matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting)visibleFaces.add(face);
+      else visibleFaces.delete(face);
+    });
+    observer.observe(face);
+    if(++signatures===1) window.addEventListener("pointermove",gaze);
+    return ()=>{
+      observer.disconnect();
+      visibleFaces.delete(face);
+      if(--signatures===0) window.removeEventListener("pointermove",gaze);
+    };
+  },[]);
   const { agent } = useProfile();
   return (
-    <div className="sig">
+    <div ref={ref} className="sig">
       <Face id={agent} />
       {names[agent]}
     </div>
   );
-}
+});
 export function Greeting() {
   const { name } = useProfile();
   return <span>{name.trim() ? name.trim() + ", " : ""}Let’s get to work.</span>;
@@ -86,15 +122,34 @@ export function Picker({
   agent: number;
   pick: (id: number) => void;
 }) {
+  const track=useRef<HTMLDivElement>(null);
+  const previous=useRef(agent);
+  useLayoutEffect(()=>{
+    const steps=(agent-previous.current+12)%8-4;
+    previous.current=agent;
+    if(!steps || !track.current || matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const buttons=Array.from(track.current.children);
+    const offset=steps*(buttons[1] as HTMLElement).offsetWidth;
+    for(const button of buttons){
+      const motion=button.getAnimations().find(a=>a.id==="parade");
+      const current=motion?parseFloat(getComputedStyle(button).translate)||0:0;
+      motion?.cancel();
+      button.animate([{translate:(offset+current)+"px 0"},{translate:"0px 0"}],
+        {duration:420+Math.abs(steps)*75,easing:"cubic-bezier(.22,.75,.19,1)",id:"parade"});
+    }
+  },[agent]);
   return (
     <div className="picker">
-      <div className="parade">
-        {(compact ? [0, 1, 2, 3] : [-2, -1, 0, 1, 2]).map((n) => {
-          const id = (agent + n + (compact && agent > 0 ? 7 : 8)) % 8;
+      <div className="parade" ref={track}>
+        {Array.from({length:compact?16:17},(_,index)=>index-8).map((n) => {
+          const id = (agent + n + 8) % 8;
           return (
             <button
               type="button"
-              key={id}
+              key={n}
+              tabIndex={Math.abs(n)>1?-1:0}
+              aria-hidden={Math.abs(n)>2}
+              data-current={n===0}
               aria-label={names[id]}
               onClick={() => pick(id)}
             >
@@ -133,20 +188,25 @@ export function Profile() {
   );
 }
 export function Projects({ close }: { close: () => void }) {
-  const { state, openProject, selectProject } = useApp();
+  const { state, selectConversation } = useApp();
+  const [recent,setRecent]=useState(false);
+  const items=Object.values(state.conversations).filter(c=>!c.closed).sort((a,b)=>b.updatedAt-a.updatedAt);
   return (
     <div className="gallery">
       <header>
-        <h2>Projects</h2>
-        <button className="primary" onClick={() => void openProject()}>
-          New project
+        <h2>{recent?"Недавние":"Projects"}</h2>
+        <button className="primary" onClick={()=>setRecent(!recent)}>
+          {recent?"Проекты":"Недавние"}
         </button>
-        <button onClick={close}>✕</button>
+        <button onClick={close}>×</button>
       </header>
-      <WorkspaceList close={close}/>
-      {!state.repositories.length && (
-        <p>Open a folder to start your first project.</p>
-      )}
+      {recent ? <section className="recentChats">
+        {!items.length && <p>Пока нет недавних чатов.</p>}
+        {items.map(c=><button key={c.id} onClick={()=>{selectConversation(c.id);close()}}>
+          <span>{c.title}</span><small>{state.repositories.find(r=>r.id===c.repositoryId)?.name}</small>
+          <time>{new Date(c.updatedAt).toLocaleString("ru-RU")}</time>
+        </button>)}
+      </section> : <WorkspaceList close={close}/>}
     </div>
   );
 }
@@ -293,7 +353,7 @@ export function Cowork({ close }: { close: () => void }) {
             aria-label="Remove task"
             onClick={() => save(tasks.filter((t) => t !== task))}
           >
-            ×
+            Г—
           </button>
         </article>
       ))}

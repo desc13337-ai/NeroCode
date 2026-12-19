@@ -661,7 +661,7 @@ function useSmoothMarkdownText(
     targetRef.current = text;
     streamingRef.current = streaming;
     const current = displayRef.current;
-    if (reducedMotionRef.current || !text.startsWith(current)) {
+    if (!streaming || text.length>4000 || reducedMotionRef.current || !text.startsWith(current)) {
       if (frameRef.current !== null) {
         window.cancelAnimationFrame(frameRef.current);
         frameRef.current = null;

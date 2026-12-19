@@ -16,6 +16,7 @@ import {
   newRepository,
   type AppState,
 } from "./index";
+import { ARCHIVE_TTL } from "./appReducer";
 import { parseState, saveState, STORAGE_KEY } from "./persistence";
 import type {
   AgentSessionSnapshot,
@@ -74,6 +75,8 @@ interface AppContextValue {
     attachments?: import("../domain/types").Attachment[],
     agentContent?: string,
     webEnabled?: boolean,
+    visibleUserMessage?: boolean,
+    replaceFrom?: ID,
   ) => void;
   continueAgent: (agentContent: string) => void;
   // Conversations with an agent request in flight. The sidebar only receives
@@ -140,9 +143,9 @@ function hasStreamingMessage(state: AppState): boolean {
 }
 
 function streamFlushInterval(totalChars: number): number {
-  if (totalChars < 8_000) return 18;
-  if (totalChars < 40_000) return 24;
-  if (totalChars < 120_000) return 36;
+  if (totalChars < 8_000) return 32;
+  if (totalChars < 40_000) return 44;
+  if (totalChars < 120_000) return 50;
   if (totalChars < 300_000) return 52;
   return 72;
 }
@@ -365,7 +368,7 @@ export function AppProvider({
   useEffect(() => {
     if (!window.api?.chats) return;
     for (const id of loadedDiskConversationsRef.current) {
-      const messages = state.conversations[id]?.messages;
+      const messages = state.conversations[id]?.messages ?? state.archived?.[id]?.messages;
       if (!messages) {
         loadedDiskConversationsRef.current.delete(id);
         savedMessages.current.delete(id);
@@ -374,7 +377,7 @@ export function AppProvider({
       if (
         !messages.length ||
         messages === savedMessages.current.get(id) ||
-        messages.some((m) => m.streaming)
+        messages.at(-1)?.streaming || messages.some((m) => m.streaming)
       )
         continue;
       savedMessages.current.set(id, messages);
@@ -383,7 +386,7 @@ export function AppProvider({
           savedMessages.current.delete(id);
       });
     }
-  }, [state.conversations]);
+  }, [state.conversations,state.archived]);
 
   useEffect(() => {
     const activeId = state.activeConversationId;
@@ -569,10 +572,24 @@ export function AppProvider({
     return next;
   }, [state.conversations]);
 
+  useEffect(()=>{
+    function expire(){
+      for(const chat of Object.values(stateRef.current.archived??{})){
+        if(Date.now()-chat.archivedAt<ARCHIVE_TTL)continue;
+        void window.api.chats.delete(chat.id).then(ok=>{
+          if(ok)dispatch({type:"PURGE_CHAT",id:chat.id});
+        });
+      }
+    }
+    expire();
+    const timer=setInterval(expire,60000);
+    return ()=>clearInterval(timer);
+  },[]);
   const stateMeta = useMemo<AppState>(() => {
     return {
       repositories: state.repositories,
       conversations: conversationsMetaMap,
+      archived:state.archived,
       activeRepositoryId: state.activeRepositoryId,
       activeConversationId: state.activeConversationId,
       view: state.view,
@@ -581,6 +598,7 @@ export function AppProvider({
   }, [
     state.repositories,
     conversationsMetaMap,
+    state.archived,
     state.activeRepositoryId,
     state.activeConversationId,
     state.view,
@@ -598,6 +616,7 @@ export function AppProvider({
       agentContent?: string,
       webEnabled = false,
       visibleUserMessage = true,
+      replaceFrom?: ID,
     ): void => {
       const currentState = stateRef.current;
       const trimmed = content.trim();
@@ -630,6 +649,11 @@ export function AppProvider({
 
       const targetId = conversationId;
 
+      if (replaceFrom) {
+        const index = baseMessages.findIndex(m => m.id === replaceFrom && m.role === "user");
+        if (index < 0 || activeRequests.current.has(targetId)) return;
+        baseMessages = baseMessages.slice(0,index);
+      }
       const previousRequestId = activeRequests.current.get(targetId);
       if (previousRequestId) {
         window.api.agent.abort(previousRequestId);
@@ -654,6 +678,7 @@ export function AppProvider({
           type: "ADD_MESSAGE",
           conversationId: targetId,
           messageId: userMessageId,
+          replaceFrom,
           role: "user",
           content: trimmed,
           agentContent:
@@ -795,9 +820,9 @@ export function AppProvider({
           },
           onTool: (tool) => {
             flushChunks();
-            if (tool.name === "update_plan" && tool.status === "running") {
+            if (tool.name === "update_plan" && tool.status === "done" && !tool.result?.startsWith("Error:")) {
               const items = planItemsFromTool(tool.input);
-              if (items.length >= 2) {
+              if (items.length >= 1) {
                 dispatch({
                   type: "UPDATE_TASK_PLAN",
                   conversationId: targetId,
@@ -949,14 +974,13 @@ export function AppProvider({
     }
   },[])
   const closeChat = useCallback(
-    (id: ID, next: ID | null) => dispatch({ type: "CLOSE_CHAT", id, next }),
+    (id: ID, next: ID | null) => {if(!activeRequests.current.has(id)) dispatch({ type: "CLOSE_CHAT", id, next });},
     [],
   );
   const deleteConversation = useCallback((id: ID) => {
+    if(activeRequests.current.has(id)) return;
     dispatch({ type: "DELETE_CONVERSATION", id });
-    if (window.api?.chats) {
-      void window.api.chats.delete(id);
-    }
+
   }, []);
 
   const clearConversation = useCallback((id: ID) => {
@@ -1001,6 +1025,7 @@ export function AppProvider({
   }, []);
 
   const deleteProject = useCallback((id: ID) => {
+    if(stateRef.current.repositories.find(r=>r.id===id)?.conversationIds.some(cid=>activeRequests.current.has(cid)))return;
     dispatch({ type: "DELETE_PROJECT", id });
   }, []);
 

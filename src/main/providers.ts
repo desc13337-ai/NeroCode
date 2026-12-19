@@ -1,8 +1,9 @@
+import { checkAccount, connectAccount, disconnectAccount } from "./chatgpt";
 import { ipcMain, safeStorage } from "electron";
 import { handleIpc } from "./ipcHelper";
 import Store from "electron-store";
 import { contextWindowForModel } from "../shared/contextUsage.ts";
-import { OPENCODE_FREE_MODELS } from "../shared/opencodeFreeModels";
+
 import { createOpenCodeHeaders } from "./opencodeHeaders";
 import {
   startKiroDeviceAuth,
@@ -121,20 +122,7 @@ function selectAntigravityModels(models: StoredModel[]): StoredModel[] {
   return result;
 }
 
-const DEFAULT_OPENCODE_PROVIDER: ProviderConfig = {
-  id: "opencode-free-default",
-  catalogId: "opencode",
-  name: "OpenCode Free",
-  api: "openai",
-  baseUrl: "https://opencode.ai/zen/v1",
-  models: OPENCODE_FREE_MODELS.map((model) => ({ ...model })),
-};
-
-const DEFAULTS: ProviderState = {
-  providers: [DEFAULT_OPENCODE_PROVIDER],
-  activeId: "opencode-free-default",
-  activeModel: OPENCODE_FREE_MODELS[0].id,
-};
+const DEFAULTS: ProviderState = { providers: [], activeId:null, activeModel:null };
 
 const store = new Store<{ providers: ProviderState }>({
   name: "sreda-providers",
@@ -143,27 +131,16 @@ const store = new Store<{ providers: ProviderState }>({
 
 let cached: ProviderState = { ...DEFAULTS, ...store.get("providers") };
 
-const existingOpencode = cached.providers.find(
-  (p) => p.catalogId === "opencode" || p.id === "opencode-free-default",
-);
-if (existingOpencode) {
-  existingOpencode.models =
-    DEFAULT_OPENCODE_PROVIDER.models.map(normalizeStoredModel);
-  if (
-    cached.activeId === existingOpencode.id &&
-    !existingOpencode.models.some((m) => m.id === cached.activeModel)
-  ) {
-    cached.activeModel = DEFAULT_OPENCODE_PROVIDER.models[0].id;
-  }
-} else {
-  cached.providers.unshift({
-    ...DEFAULT_OPENCODE_PROVIDER,
-    models: DEFAULT_OPENCODE_PROVIDER.models.map(normalizeStoredModel),
-  });
-  if (!cached.activeId) {
-    cached.activeId = DEFAULT_OPENCODE_PROVIDER.id;
-    cached.activeModel = DEFAULT_OPENCODE_PROVIDER.models[0].id;
-  }
+// Migrate the retired bundled model without touching user-defined providers.
+cached.providers = cached.providers.filter(p => {
+  if (p.id !== "opencode-free-default") return true;
+  p.models=p.models.filter(m=>m.id!=="hy3-free");
+  return p.models.length>0;
+});
+if (!cached.providers.some(p=>p.id===cached.activeId && availableModels(p).some(m=>m.id===cached.activeModel))){
+  const first=cached.providers.find(p=>availableModels(p).length);
+  cached.activeId=first?.id??null;
+  cached.activeModel=first?availableModels(first)[0].id:null;
 }
 
 for (const provider of cached.providers) {
@@ -185,115 +162,6 @@ store.set("providers", cached);
 
 function persist(): void {
   store.set("providers", cached);
-}
-
-function syncDefaultOpenCodeModels(
-  config: ProviderConfig,
-  rawModels: Array<Record<string, unknown>>,
-): boolean {
-  const liveIds = new Set(
-    rawModels
-      .map((item) =>
-        String(item.id ?? item.name ?? "").replace(/^models\//, ""),
-      )
-      .filter(Boolean),
-  );
-  const nextModels = OPENCODE_FREE_MODELS.filter((model) =>
-    liveIds.has(model.id),
-  ).map((model) => normalizeStoredModel({ ...model }));
-  if (nextModels.length === 0) return false;
-
-  const modelsChanged =
-    JSON.stringify(config.models) !== JSON.stringify(nextModels);
-  if (modelsChanged) config.models = nextModels;
-
-  const nextDisabled = (config.disabledModels ?? []).filter((id) =>
-    nextModels.some((model) => model.id === id),
-  );
-  const disabledChanged =
-    JSON.stringify(config.disabledModels ?? []) !==
-    JSON.stringify(nextDisabled);
-  if (disabledChanged) config.disabledModels = nextDisabled;
-
-  let activeChanged = false;
-  if (
-    cached.activeId === config.id &&
-    !nextModels.some((model) => model.id === cached.activeModel)
-  ) {
-    cached.activeModel = nextModels[0]?.id ?? null;
-    activeChanged = true;
-  }
-
-  return modelsChanged || disabledChanged || activeChanged;
-}
-
-let openCodeCatalogRefresh: Promise<void> | null = null;
-let openCodeCatalogRefreshedAt = 0;
-
-async function refreshDefaultOpenCodeModels(force = false): Promise<void> {
-  if (!force && Date.now() - openCodeCatalogRefreshedAt < 5 * 60_000) return;
-  if (openCodeCatalogRefresh) return openCodeCatalogRefresh;
-
-  openCodeCatalogRefreshedAt = Date.now();
-  openCodeCatalogRefresh = (async () => {
-    const config = cached.providers.find(
-      (provider) =>
-        provider.catalogId === "opencode" ||
-        provider.id === "opencode-free-default",
-    );
-    if (!config) return;
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4500);
-    try {
-      const response = await fetch(
-        `${config.baseUrl.replace(/\/$/, "")}/models`,
-        {
-          headers: {
-            Accept: "application/json",
-            ...createOpenCodeHeaders({ apiKey: decrypt(config.apiKeyEnc) }),
-          },
-          signal: controller.signal,
-        },
-      );
-      if (!response.ok) return;
-      const json = (await response.json()) as Record<string, unknown>;
-      const rawModels = (json.data ?? json.models) as
-        | Array<Record<string, unknown>>
-        | undefined;
-      if (
-        Array.isArray(rawModels) &&
-        syncDefaultOpenCodeModels(config, rawModels)
-      ) {
-        persist();
-      }
-    } catch {
-      // Retain the bundled, known-good catalog when discovery is unavailable.
-    } finally {
-      clearTimeout(timeout);
-    }
-  })().finally(() => {
-    openCodeCatalogRefresh = null;
-  });
-
-  return openCodeCatalogRefresh;
-}
-
-export function setActiveProviderModel(
-  providerId: string,
-  modelId: string,
-): boolean {
-  const provider = cached.providers.find((item) => item.id === providerId);
-  if (
-    !provider ||
-    !availableModels(provider).some((model) => model.id === modelId)
-  ) {
-    return false;
-  }
-  cached.activeId = provider.id;
-  cached.activeModel = modelId;
-  persist();
-  return true;
 }
 
 function availableModels(config: ProviderConfig): StoredModel[] {
@@ -339,21 +207,22 @@ export function decrypt(value: string | undefined): string {
   return value;
 }
 
-export async function getActiveProvider(signal?: AbortSignal): Promise<{
+export async function getActiveProvider(signal?: AbortSignal, target?: {providerId:string;modelId:string}): Promise<{
   config: ProviderConfig;
   apiKey: string;
   model: string;
   contextWindow: number;
 } | null> {
-  const id = cached.activeId;
+  const id = target?.providerId ?? cached.activeId;
   if (!id) return null;
   const config = cached.providers.find((p) => p.id === id);
   if (!config) return null;
 
   const usableModels = availableModels(config);
   if (usableModels.length === 0) return null;
-  let model = cached.activeModel ?? usableModels[0]?.id ?? "";
+  let model = target?.modelId ?? cached.activeModel ?? usableModels[0]?.id ?? "";
   if (!usableModels.some((candidate) => candidate.id === model)) {
+    if(target) return null;
     model = usableModels[0]?.id ?? "";
     cached.activeModel = model || null;
     persist();
@@ -565,8 +434,18 @@ export async function refreshKiroTokenIfNeeded(
 }
 
 export function registerProviders(ipcMain_: typeof ipcMain): void {
+  handleIpc("providers:chatgpt", async () => {
+    const {id, models} = await connectAccount();
+    let n=1;
+    while(cached.providers.some(p=>p.name === "OpenAI · "+n)) n++;
+    cached.providers.push({id,models,name:"OpenAI · "+n,catalogId:"chatgpt",api:"openai",baseUrl:""});
+    cached.activeId=id;
+    cached.activeModel=models[0].id;
+    persist();
+    return sanitize(cached);
+  });
   handleIpc("providers:get", async () => {
-    await refreshDefaultOpenCodeModels();
+
     return sanitize(cached);
   });
 
@@ -619,6 +498,15 @@ export function registerProviders(ipcMain_: typeof ipcMain): void {
     },
   );
 
+  handleIpc("providers:rename-model", (_e, id:string, modelId:string, label:string)=>{
+    const model=cached.providers.find(p=>p.id===id)?.models.find(m=>m.id===modelId);
+    if(model && typeof label==="string" && label.trim()){
+      model.label=label.trim().slice(0,80);
+      persist();
+    }
+    return sanitize(cached);
+  });
+
   handleIpc("providers:reorder", (_e, ids: string[]) => {
     const known = new Set(cached.providers.map((p) => p.id));
     const orderedIds = [...new Set(ids ?? [])].filter((id) => known.has(id));
@@ -633,7 +521,8 @@ export function registerProviders(ipcMain_: typeof ipcMain): void {
     return sanitize(cached);
   });
 
-  handleIpc("providers:remove", (_e, id: string) => {
+  handleIpc("providers:remove", async (_e, id: string) => {
+    if(cached.providers.some(p=>p.id===id && p.catalogId==="chatgpt")) await disconnectAccount(id);
     cached.providers = cached.providers.filter((p) => p.id !== id);
     if (cached.activeId === id) {
       cached.activeId = cached.providers[0]?.id ?? null;
@@ -1151,6 +1040,7 @@ export function registerProviders(ipcMain_: typeof ipcMain): void {
       }
     }
 
+    if(cfg.catalogId==="chatgpt") return checkAccount(cfg.id);
     const isOpencode =
       cfg.catalogId === "opencode" || cfg.baseUrl.includes("opencode.ai");
     const key = decrypt(cfg.apiKeyEnc);
@@ -1199,10 +1089,7 @@ export function registerProviders(ipcMain_: typeof ipcMain): void {
             | Array<Record<string, unknown>>
             | undefined;
           if (Array.isArray(rawModels)) {
-            let updated =
-              cfg.catalogId === "opencode"
-                ? syncDefaultOpenCodeModels(cfg, rawModels)
-                : false;
+            let updated = false;
             if (cfg.catalogId !== "opencode") {
               for (const item of rawModels) {
                 const mId = (item.id ?? item.name) as string | undefined;

@@ -57,10 +57,11 @@ assert.match(messageItem, /aria-expanded=\{expandable \? open : undefined\}/);
 assert.match(messageItem, /<CommandCard command=\{tool\.command\} \/>/);
 assert.match(messageItem, /const activityTools = tools\.filter/);
 assert.doesNotMatch(
-  messageItem,
+  messageItem.replace(/<div className="messageActions">[\s\S]*?<\/div>/, ""),
   /CheckIcon|Loader2|<Copy\b|<Terminal\b|cmd-card__prompt-icon/,
 );
 
+assert.match(messageItem, /className="messageActions">[\s\S]*?<Copy\b[\s\S]*?<Pencil\b/);
 assert.doesNotMatch(chatPanel, /LoadingState/);
 assert.match(chatCss, /\.tool__details/);
 assert.match(chatCss, /\.tool--open \.tool__details/);
@@ -86,7 +87,7 @@ assert.match(
 );
 assert.doesNotMatch(markdown, /const richRendering = !streaming/);
 assert.match(markdown, /className=\{`md\$\{typing \? " md--typing"/);
-assert.match(context, /totalChars < 8_000\) return 18/);
+assert.match(context, /totalChars < 8_000\) return 32/);
 assert.match(context, /totalChars < 300_000\) return 52/);
 assert.match(chatPanel, /new ResizeObserver/);
 assert.match(chatPanel, /ref=\{messagesRef\}/);

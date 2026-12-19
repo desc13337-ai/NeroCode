@@ -105,6 +105,16 @@ class ProvidersService {
     return this.publish(state);
   }
 
+  async renameModel(id:string,model:string,label:string):Promise<ProvidersState>{
+    const next=await window.api.providers.renameModel(id,model,label) as ProvidersState;
+    this.notifyPeers();
+    return this.publish(next);
+  }
+  async chatgpt():Promise<ProvidersState>{
+    const next=await window.api.providers.chatgpt() as ProvidersState
+    this.notifyPeers()
+    return this.publish(next)
+  }
   async reorder(ids:string[]):Promise<ProvidersState>{
     const next=await window.api.providers.reorder(ids) as ProvidersState
     this.notifyPeers()

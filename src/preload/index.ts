@@ -369,6 +369,10 @@ const api = {
         enterToSend: boolean;
         autosave: boolean;
         personalizePrompt: string;
+    autoContinue: boolean;
+    strictPlan: boolean;
+    quietAgent: boolean;
+    collapseWork: boolean;
         restoreOnStart: boolean;
         autoUpdate: boolean;
         telemetry: boolean;
@@ -606,6 +610,9 @@ const api = {
     },
   },
   providers: {
+    renameModel:(id:string,model:string,label:string)=>ipcRenderer.invoke("providers:rename-model",id,model,label) as Promise<unknown>,
+    probe:(providerId:string,modelId:string)=>ipcRenderer.invoke("providers:probe",providerId,modelId) as Promise<{ms:number}|{error:string}>,
+    chatgpt:()=>ipcRenderer.invoke("providers:chatgpt") as Promise<unknown>,
     reorder:(ids:string[])=>ipcRenderer.invoke("providers:reorder",ids) as Promise<unknown>,
     get: () =>
       ipcRenderer.invoke("providers:get") as Promise<{

@@ -29,6 +29,10 @@ export interface GeneralSettings {
   panelLayout: PanelLayout;
   pluginDebugMode: boolean;
   personalizePrompt: string;
+    autoContinue: boolean;
+    strictPlan: boolean;
+    quietAgent: boolean;
+    collapseWork: boolean;
 }
 
 const DEFAULTS: GeneralSettings = {
@@ -46,6 +50,10 @@ const DEFAULTS: GeneralSettings = {
   panelLayout: "files-left",
   pluginDebugMode: false,
   personalizePrompt: "",
+  autoContinue: true,
+  strictPlan: true,
+  quietAgent: true,
+  collapseWork: true,
 };
 
 const store = new Store<{ general: GeneralSettings }>({

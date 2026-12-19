@@ -248,7 +248,7 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
     let isMounted = true;
     setLoading(true);
 
-    void (async () => {
+    const refresh = async () => {
       try {
         const result = await searchStore({source:marketplaceSource});
         if (!isMounted) return;
@@ -265,10 +265,14 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
       } finally {
         if (isMounted) setLoading(false);
       }
-    })();
-
+    };
+    void refresh();
+    const timer=marketplaceSource==="community"?window.setInterval(refresh,180000):undefined;
+    window.addEventListener("online",refresh);
     return () => {
       isMounted = false;
+      window.clearInterval(timer);
+      window.removeEventListener("online",refresh);
     };
   }, [lang, searchStore,marketplaceSource]);
 
@@ -401,7 +405,6 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
               />
             </div>
 
-            {marketplaceSource==="community"&&<button className="plugins-browse-btn" onClick={()=>{requestClose();emitAppEvent("browser:toggle",{on:true,url:"https://github.com/topics/claude-code-plugin"})}}>GitHub · Community plugins ↗</button>}
             {marketError && (
               <div className="plugins-market-error" role="alert">
                 <AlertTriangle size={15} aria-hidden="true" />
@@ -456,7 +459,7 @@ export const PluginsMarketModal = memo(function PluginsMarketModal({
                           <h3>{item.name}</h3>
                           <div className="market-plugin-card__meta">
                             <span>{item.author || "Community"}</span>
-                            <span aria-hidden="true">•</span>
+                            <span aria-hidden="true">вЂў</span>
                             <span>
                               {item.downloads || "0"} {copy.downloads}
                             </span>

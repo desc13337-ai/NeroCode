@@ -1,3 +1,5 @@
+import {useApp} from "../../state/AppContext";
+import {ARCHIVE_TTL} from "../../state/appReducer";
 import { move } from "../../lib/move";
 import type { StoredModel } from "../../services/providersService";
 import { Manual } from "./Manual";
@@ -203,6 +205,23 @@ function SettingsViewBase({
 
 export const SettingsView = memo(SettingsViewBase);
 
+function ArchivedChats(){
+  const {state,dispatch}=useApp();
+  const [open,setOpen]=useState(false);
+  const items=Object.values(state.archived??{}).filter(c=>Date.now()-c.archivedAt<ARCHIVE_TTL).sort((a,b)=>b.archivedAt-a.archivedAt);
+  return <>
+    <SectionLabel>История чатов</SectionLabel>
+    <Card>
+      <Row title="Восстановить старые чаты" subtitle="Закрытые и удалённые чаты хранятся 14 дней."
+        trailing={<button type="button" className="settings__provider-action" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"Скрыть":"Показать"} · {items.length}</button>}/>
+      {open && !items.length && <Row title="Нет чатов для восстановления" trailing={null}/>}
+      {open && items.map(c=><div key={c.id}><Divider/><Row title={c.title}
+        subtitle={(c.repositoryPath||"Без проекта")+" · до "+new Date(c.archivedAt+ARCHIVE_TTL).toLocaleString("ru-RU")}
+        trailing={<button type="button" className="settings__provider-action" onClick={()=>dispatch({type:"RESTORE_CHAT",id:c.id})}>Восстановить</button>}/></div>)}
+    </Card>
+  </>;
+}
+
 function GeneralSection(): JSX.Element {
   type ShellKind =
     "auto" | "cmd" | "powershell" | "pwsh" | "bash" | "zsh" | "gitbash";
@@ -220,6 +239,10 @@ function GeneralSection(): JSX.Element {
     panelLayout: PanelLayout;
     pluginDebugMode?: boolean;
     personalizePrompt: string;
+    autoContinue: boolean;
+    strictPlan: boolean;
+    quietAgent: boolean;
+    collapseWork: boolean;
   }
 
   const t = useT();
@@ -311,6 +334,23 @@ function GeneralSection(): JSX.Element {
           }
           trailing={<ProfileName />}
         />
+      </Card>
+      <SectionLabel>Работа агента</SectionLabel>
+      <Card>
+        {([
+          ["autoContinue","Продолжать после ошибки","До трёх повторов — сразу, через 3 и 5 секунд. Возможен дополнительный расход лимита."],
+          ["strictPlan","Следить за планом","Обновлять задачи по ходу работы и проверять незавершённые пункты перед отчётом."],
+          ["quietAgent","Только итоговый отчёт","Без промежуточных комментариев. Вопросы и запросы разрешений остаются."],
+          ["collapseWork","Сворачивать ход работы","С начала работы собирать мысли, комментарии и команды в одном свёрнутом блоке."],
+        ] as const).map(([key,title,subtitle],i)=>(
+          <div key={key}>
+            {i>0 && <Divider/>}
+            <Row title={title} subtitle={subtitle} trailing={<Toggle checked={s[key]} onChange={value=>{
+              update({[key]:value});
+              if(key==="collapseWork") window.dispatchEvent(new CustomEvent("nero:collapse",{detail:value}));
+            }}/>}/>
+          </div>
+        ))}
       </Card>
       <SectionLabel>{t("settings.general.interface")}</SectionLabel>
       <div className="settings__group">
@@ -442,6 +482,7 @@ function GeneralSection(): JSX.Element {
           />
         </Card>
       </div>
+      <ArchivedChats/>
     </>
   );
 }
@@ -471,6 +512,17 @@ function ProvidersSection(): JSX.Element {
   const [state, setState] = useState<ProvidersState | null>(null);
   const [connect, setConnect] = useState<ConnectInitial | null>(null);
   const [q, setQ] = useState("");
+  useEffect(()=>{
+    function editRequested(){
+      const id=sessionStorage.getItem("nero.editProvider");
+      if(!id || !state)return;
+      sessionStorage.removeItem("nero.editProvider");
+      const provider=state.providers.find(p=>p.id===id);
+      if(provider)startEdit(provider);
+    }
+    editRequested();
+    return onAppEvent("settings:section",({section})=>{if(section==="providers")editRequested()});
+  },[state]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [oauthCatalogBusy, setOauthCatalogBusy] = useState(false);
 
@@ -582,6 +634,16 @@ function ProvidersSection(): JSX.Element {
   );
 
   async function startConnectFromCatalog(p: ProviderDef): Promise<void> {
+    if (p.id === "openai") {
+      setCatalogError(null);
+      setOauthCatalogBusy(true);
+      try {
+        setState(await providersService.chatgpt());
+      } catch(error) {
+        setCatalogError(error instanceof Error ? error.message : String(error));
+      } finally {setOauthCatalogBusy(false)}
+      return;
+    }
     if (p.id !== "google-antigravity") {
       setConnect({
         catalogId: p.id,
@@ -667,22 +729,6 @@ function ProvidersSection(): JSX.Element {
     (p) => p.catalogId !== "opencode" && p.id !== "opencode-free-default",
   );
 
-  const FEATURED_IDS = [
-    "google-antigravity",
-    "agentrouter",
-    "anthropic",
-    "google",
-    "openrouter",
-    "groq",
-    "deepseek",
-  ];
-  const featured = FEATURED_IDS.map((id) =>
-    KNOWN_PROVIDERS.find((p) => p.id === id),
-  ).filter((p): p is ProviderDef => Boolean(p));
-  const openai = KNOWN_PROVIDERS.find((p) => p.id === "openai");
-  // Kiro is placed directly below OpenAI instead of near the top of the
-  // featured list, so it is resolved on its own and kept out of `rest`.
-  const kiro = KNOWN_PROVIDERS.find((p) => p.id === "kiro");
   const customCard: ProviderDef = {
     id: "custom",
     name: t("settings.providers.customName"),
@@ -690,24 +736,18 @@ function ProvidersSection(): JSX.Element {
     api: "openai",
     baseUrl: "",
   };
-  const rest = KNOWN_PROVIDERS.filter(
-    (p) =>
-      p.id !== "custom" &&
-      p.id !== "openai" &&
-      p.id !== "kiro" &&
-      !FEATURED_IDS.includes(p.id),
-  );
-  const popular: ProviderDef[] = [
-    ...featured,
-    ...(openai ? [openai] : []),
-    ...(kiro ? [kiro] : []),
+  const byName = new Intl.Collator(document.documentElement.lang || "en", {
+    sensitivity: "base",
+    numeric: true,
+  });
+  const catalog = [
+    ...KNOWN_PROVIDERS.filter((p) => p.id !== "custom"),
     customCard,
-    ...rest,
-  ];
+  ].sort((a, b) => byName.compare(a.name, b.name));
 
   const query = q.trim().toLowerCase();
   const filtered = query
-    ? popular.filter((p) => {
+    ? catalog.filter((p) => {
         if (p.id === "custom") return false;
         return (
           p.name.toLowerCase().includes(query) ||
@@ -715,7 +755,7 @@ function ProvidersSection(): JSX.Element {
           (p.description ?? "").toLowerCase().includes(query)
         );
       })
-    : popular;
+    : catalog;
 
   return (
     <>
@@ -786,7 +826,7 @@ function ProvidersSection(): JSX.Element {
                       subtitle={t("settings.providers.summary", {
                         api: p.api.toUpperCase(),
                         count: p.models.length,
-                        key: p.apiKeyEnc
+                        key: p.catalogId === "chatgpt" ? "ChatGPT" : p.apiKeyEnc
                           ? t("settings.providers.keySet")
                           : t("settings.providers.noKey"),
                       })}
@@ -818,6 +858,7 @@ function ProvidersSection(): JSX.Element {
       </div>
 
       <SectionLabel>{t("settings.providers.popular")}</SectionLabel>
+      {oauthCatalogBusy && <p role="status">Завершите вход в браузере…</p>}
       {catalogError && (
         <div
           className="settings__field-error settings__catalog-error"
@@ -839,7 +880,7 @@ function ProvidersSection(): JSX.Element {
                 {i > 0 && <Divider />}
                 <ProviderCardRow
                   provider={p}
-                  busy={p.id === "google-antigravity" && oauthCatalogBusy}
+                  busy={["openai","google-antigravity"].includes(p.id) && oauthCatalogBusy}
                   onConnect={() =>
                     p.id === "custom"
                       ? startConnectCustom()
@@ -880,6 +921,7 @@ function ProviderCardRow({
     <div className="settings__row">
       <div className="settings__row-text">
         <div className="settings__row-title">{provider.name}</div>
+        {provider.id === "openai" && <div className="settings__field-hint">{provider.description}</div>}
       </div>
       <div className="settings__row-trailing">
         <button
@@ -905,6 +947,8 @@ function ConnectDialog({
   onCancel: () => void;
   onConnected: (s: ProvidersState) => void | Promise<void>;
 }): JSX.Element {
+  const chatgpt = initial.catalogId === "chatgpt";
+  const [accountName,setAccountName]=useState(initial.name);
   const isCustom = initial.catalogId === "custom";
   const isEdit = Boolean(initial.editId);
   const t = useT();
@@ -1160,7 +1204,7 @@ function ConnectDialog({
       await providersService.upsert({
         id,
         catalogId: initial.catalogId,
-        name: initial.name,
+        name: chatgpt ? accountName.trim() || initial.name : initial.name,
         api: initial.api,
         baseUrl: baseUrl.trim() || initial.baseUrl,
         models: savedModels,
@@ -1349,7 +1393,10 @@ function ConnectDialog({
             </label>
           )}
 
-          <label className="settings__field-block">
+          {chatgpt ? <label className="settings__field-block">
+            <span className="settings__field-label">Название аккаунта ChatGPT</span>
+            <input className="settings__input settings__input--full" value={accountName} onChange={e=>setAccountName(e.target.value)} />
+          </label> : <label className="settings__field-block">
             <span className="settings__field-label">
               {isKiro ? "Access Token" : t("settings.connect.apiKey")}
             </span>
@@ -1387,7 +1434,7 @@ function ConnectDialog({
                 {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             </div>
-          </label>
+          </label>}
 
           {isKiro && kiroModelsList.length > 0 ? (
             <label className="settings__field-block">

@@ -1,3 +1,4 @@
+import {community,stageCommunity} from "./community";
 import { app } from "electron";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -45,6 +46,12 @@ const builtins: StorePlugin[] = catalog.plugins.map((p) => ({
   localizations: { ru: { description: p.ru, displayName: p.displayName } },
 }));
 export async function prepareCatalog(id: string, options: EngineOptions) {
+  if(id.startsWith("gh-")){
+    const root=await stageCommunity(id,join(app.getPath("userData"),"community"));
+    const added=await addMarketplace(root,"user",options);
+    if(!added.ok)throw Error(added.error);
+    return id;
+  }
   if (builtins.some((p) => p.name === id)) {
     const added = await addMarketplace(catalogRoot, "user", options);
     if (!added.ok) throw Error(added.error);
@@ -206,30 +213,12 @@ export async function listStorePlugins(params?: {
   if (params?.source === "crabcode" || params?.source === "nerocode")
     return { plugins: local, categories: ["Development"] };
   const bundled = params?.source === "community" ? [] : local;
-  const search = new URLSearchParams();
-  if (params?.query) search.set("q", params.query);
-  if (params?.category && params.category !== "all")
-    search.set("category", params.category);
-  if (params?.source && params.source !== "all")
-    search.set("source", params.source);
-  search.set("perPage", "100");
-  const suffix = search.toString() ? `?${search.toString()}` : "";
-
   try {
-    const payload = await requestJson<{
-      plugins?: Array<Record<string, unknown>>;
-      categories?: string[];
-    }>(`/api/v1/plugins${suffix}`);
-    return {
-      plugins: [
-        ...bundled,
-        ...(payload.plugins ?? [])
-          .map(toStorePlugin)
-          .filter((p) => !builtins.some((b) => b.name === p.name))
-          .map((p) => ({ ...p, source: "community" })),
-      ],
-      categories: payload.categories ?? [],
-    };
+    const remote=(await community()).map(e=>e.plugin);
+    const plugins=remote.filter(p=>
+      (!params?.query || [p.name,p.displayName,p.author,p.description].join(" ").toLowerCase().includes(params.query.toLowerCase())) &&
+      (!params?.category || params.category==="all" || params.category===p.category));
+    return {plugins:[...bundled,...plugins],categories:[...new Set([...bundled,...remote].map(p=>p.category))]};
   } catch (error) {
     return {
       plugins: bundled,
@@ -244,6 +233,7 @@ export async function listStorePlugins(params?: {
 }
 
 export async function getStorePlugin(id: string): Promise<StorePlugin | null> {
+  if(id.startsWith("gh-"))return (await community()).find(e=>e.plugin.name===id)?.plugin??null;
   const local = builtins.find((p) => p.name === id);
   if (local) return local;
   try {
@@ -257,7 +247,7 @@ export async function getStorePlugin(id: string): Promise<StorePlugin | null> {
 }
 
 export async function reportInstall(id: string): Promise<void> {
-  if (builtins.some((p) => p.name === id)) return;
+  if (id.startsWith("gh-") || builtins.some((p) => p.name === id)) return;
   try {
     await requestJson(`/api/v1/plugins/${encodeURIComponent(id)}/installs`, {
       method: "POST",
